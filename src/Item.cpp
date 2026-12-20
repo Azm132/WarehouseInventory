@@ -1,0 +1,91 @@
+#include "Item.h"
+
+#include "Utils.h"
+
+#include <cmath>
+
+namespace {
+
+bool hasControlChars(const std::string& value) {
+    for (std::size_t i = 0; i < value.size(); ++i) {
+        unsigned char ch = static_cast<unsigned char>(value[i]);
+        if (ch < 32) {
+            return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
+std::string normalizeItemCode(const std::string& code) {
+    return toUpperAscii(trim(code));
+}
+
+bool validateItem(const Item& item, std::string* error) {
+    std::string code = normalizeItemCode(item.code);
+    if (code.empty()) {
+        if (error != nullptr) *error = "Укажите артикул товара.";
+        return false;
+    }
+    if (code.size() > 24) {
+        if (error != nullptr) *error = "Артикул не должен быть длиннее 24 символов.";
+        return false;
+    }
+    for (std::size_t i = 0; i < code.size(); ++i) {
+        unsigned char ch = static_cast<unsigned char>(code[i]);
+        bool allowed = (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') ||
+                       ch == '-' || ch == '_' || ch == '/' || ch == '.' || ch >= 128;
+        if (!allowed) {
+            if (error != nullptr) {
+                *error = "Артикул может содержать буквы, цифры, дефис, подчёркивание, точку и косую черту.";
+            }
+            return false;
+        }
+    }
+    std::string name = trim(item.name);
+    if (name.empty()) {
+        if (error != nullptr) *error = "Укажите наименование товара.";
+        return false;
+    }
+    if (name.size() > 160) {
+        if (error != nullptr) *error = "Наименование не должно быть длиннее 160 символов.";
+        return false;
+    }
+    std::string category = trim(item.category);
+    if (category.empty()) {
+        if (error != nullptr) *error = "Укажите категорию товара.";
+        return false;
+    }
+    if (category.size() > 80) {
+        if (error != nullptr) *error = "Название категории не должно быть длиннее 80 символов.";
+        return false;
+    }
+    std::string unit = trim(item.unit);
+    if (unit.empty()) {
+        if (error != nullptr) *error = "Укажите единицу измерения.";
+        return false;
+    }
+    if (unit.size() > 24) {
+        if (error != nullptr) *error = "Единица измерения не должна быть длиннее 24 символов.";
+        return false;
+    }
+    if (hasControlChars(item.name) || hasControlChars(item.category) || hasControlChars(item.unit)) {
+        if (error != nullptr) *error = "Текст не должен содержать служебные символы и переводы строк.";
+        return false;
+    }
+    if (item.quantity < 0 || item.quantity > 100000000) {
+        if (error != nullptr) *error = "Остаток должен быть целым числом от 0 до 100 000 000.";
+        return false;
+    }
+    if (item.minStock < 0 || item.minStock > 100000000) {
+        if (error != nullptr) *error = "Минимальный остаток должен быть целым числом от 0 до 100 000 000.";
+        return false;
+    }
+    if (!std::isfinite(item.price) || item.price < 0.0 || item.price > 1000000000.0) {
+        if (error != nullptr) *error = "Цена должна быть числом от 0 до 1 000 000 000.";
+        return false;
+    }
+    if (error != nullptr) *error = "";
+    return true;
+}
