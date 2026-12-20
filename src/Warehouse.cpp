@@ -399,7 +399,7 @@ bool Warehouse::save(const std::string& itemsPath, const std::string& operations
         const Item& item = items_[i];
         itemsOut << csvEscape(item.code) << ';' << csvEscape(item.name) << ';'
                  << csvEscape(item.category) << ';' << csvEscape(item.unit) << ';'
-                 << item.quantity << ';' << item.minStock << ';' << formatNumber(item.price, 2)
+                 << item.quantity << ';' << item.minStock << ';' << formatPlainNumber(item.price, 2)
                  << "\r\n";
     }
     std::ostringstream opsOut;

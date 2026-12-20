@@ -81,6 +81,14 @@ std::string formatMoney(double value) {
     return formatNumber(value, 2) + " \xE2\x82\xBD";
 }
 
+// Plain decimal number without group separators (dot decimal point).
+std::string formatPlainNumber(double value, int precision) {
+    std::ostringstream out;
+    out.setf(std::ios::fixed);
+    out << std::setprecision(precision) << value;
+    return out.str();
+}
+
 namespace {
 
 std::string formatTime(std::time_t moment) {
@@ -178,6 +186,9 @@ bool parseNonNegativeDouble(const std::string& text, double& result) {
                 return false;
             }
             normalized += '.';
+        } else if (ch == ' ') {
+            // Spaces are accepted as thousands separators: "11 490,00".
+            continue;
         } else {
             return false;
         }

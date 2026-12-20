@@ -46,6 +46,8 @@ void testParsers() {
           "double parser accepts dot");
     check(!parseNonNegativeDouble("-5", money), "double parser rejects negative");
     check(!parseNonNegativeDouble("1,2,3", money), "double parser rejects two separators");
+    check(parseNonNegativeDouble("11 490,00", money) && std::fabs(money - 11490.0) < 0.001,
+          "double parser accepts thousands separator space");
     check(formatMoney(1234567.5) == "1 234 567,50 \xE2\x82\xBD", "money formatting");
     check(normalizeItemCode(" el-1001 ") == "EL-1001", "code normalization");
 }
@@ -108,13 +110,17 @@ void testPersistence() {
     std::string error;
     check(source.addItem(makeItem("A-1", "Товар; с разделителем", 12, 3, 99.9), &error), "add A-1");
     check(source.addItem(makeItem("B-2", "Товар \"в кавычках\"", 0, 2, 15.25), &error), "add B-2");
+    check(source.addItem(makeItem("C-7", "Дорогой товар", 4, 2, 11490.5), &error), "add C-7");
     check(source.receive("A-1", 3, "Партия; смена \"1\"", &error), "receive with special chars");
     check(source.save(itemsPath, opsPath, &error), "save warehouse: " + error);
 
     Warehouse loaded;
     check(loaded.load(itemsPath, opsPath, &error), "load warehouse: " + error);
     check(error.empty(), "load has no warnings");
-    check(loaded.itemCount() == 2, "loaded item count");
+    check(loaded.itemCount() == 3, "loaded item count");
+    const Item* costly = loaded.findItem("C-7");
+    check(costly != nullptr && std::fabs(costly->price - 11490.5) < 0.001,
+          "loaded price with thousands separator");
     check(loaded.operationCount() == source.operationCount(), "loaded operation count");
     const Item* first = loaded.findItem("A-1");
     check(first != nullptr && first->name == "Товар; с разделителем" && first->quantity == 15,

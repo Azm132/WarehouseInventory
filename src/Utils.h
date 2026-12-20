@@ -14,6 +14,9 @@ std::string toLowerAscii(std::string value);
 std::string formatInt(int value);
 std::string formatNumber(double value, int precision);
 std::string formatMoney(double value);
+
+// Plain decimal number without group separators; used in CSV data files.
+std::string formatPlainNumber(double value, int precision);
 std::string currentDateTime();
 std::string dateTimeDaysAgo(int daysAgo, int hour, int minute);
 
