@@ -306,7 +306,8 @@ LRESULT CALLBACK MainWindow::windowProc(HWND hwnd, UINT message, WPARAM wParam, 
         self = static_cast<MainWindow*>(createInfo->lpCreateParams);
         self->hwnd_ = hwnd;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
-        return TRUE;
+        // Let the default handler finish WM_NCCREATE so the window caption is applied.
+        return DefWindowProcW(hwnd, message, wParam, lParam);
     }
     if (self == nullptr) {
         return DefWindowProcW(hwnd, message, wParam, lParam);
@@ -527,8 +528,8 @@ void MainWindow::setPage(Page page) {
             if (!searchQuery().empty()) {
                 SetWindowTextW(searchEdit_, L"");
             }
-            const wchar_t* cue = (page_ == PAGE_ITEMS) ? L"Поиск по названию, артикулу или категории..."
-                                                      : L"Поиск по товару, артикулу или комментарию...";
+            const wchar_t* cue = (page_ == PAGE_ITEMS) ? L"Поиск по названию или артикулу..."
+                                                      : L"Поиск по товару или комментарию...";
             SendMessageW(searchEdit_, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(cue));
         }
     }

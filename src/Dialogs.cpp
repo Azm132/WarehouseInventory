@@ -651,7 +651,7 @@ LRESULT CALLBACK dialogWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM
         dlg = static_cast<FormDialog*>(create->lpCreateParams);
         dlg->hwnd = hwnd;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(dlg));
-        return TRUE;
+        return DefWindowProcW(hwnd, message, wParam, lParam);
     }
     if (dlg == nullptr) {
         return DefWindowProcW(hwnd, message, wParam, lParam);
@@ -920,7 +920,7 @@ LRESULT CALLBACK splashWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM
         state = static_cast<SplashState*>(create->lpCreateParams);
         state->startTime = GetTickCount64();
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(state));
-        return TRUE;
+        return DefWindowProcW(hwnd, message, wParam, lParam);
     }
     if (state == nullptr) {
         return DefWindowProcW(hwnd, message, wParam, lParam);
