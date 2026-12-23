@@ -44,6 +44,8 @@ const int kReportCardGap = 14;
 const int kReportsPanelY = 578;
 const UINT kHotkeyMessage = WM_APP + 1;
 
+// Перечисление ButtonId задаёт номера кнопок главного окна:
+// навигация по разделам, быстрые действия, операции с товаром, отчёты.
 enum ButtonId {
     ID_NAV_DASHBOARD = 100,
     ID_NAV_ITEMS = 101,
@@ -67,6 +69,8 @@ enum ButtonId {
     ID_REPORTS_FOLDER = 320
 };
 
+// Структура TableGeometry хранит размеры таблицы: положение, ширину, высоту
+// и область строк под заголовком. Вычисляется по размеру окна.
 struct TableGeometry {
     float x;
     float y;
@@ -76,6 +80,9 @@ struct TableGeometry {
     float rowsH;
 };
 
+// Функция tableGeometry вычисляет положение и размеры таблицы по размеру окна.
+// Если окно слишком маленькое, ширина и высота ограничиваются минимальными значениями,
+// чтобы таблица оставалась читаемой.
 TableGeometry tableGeometry(int w, int h) {
     TableGeometry t;
     t.x = static_cast<float>(kContentX);
@@ -93,6 +100,8 @@ TableGeometry tableGeometry(int w, int h) {
     return t;
 }
 
+// Функция trimWide — удаляет пробелы, табуляцию и переводы строк по краям
+// широкой строки. Аналог функции trim для std::wstring.
 std::wstring trimWide(const std::wstring& value) {
     std::size_t first = 0;
     std::size_t last = value.size();
@@ -105,6 +114,8 @@ std::wstring trimWide(const std::wstring& value) {
     return value.substr(first, last - first);
 }
 
+// Функция shorten — обрезает длинную строку до заданной длины и ставит многоточие.
+// Нужна, чтобы длинный текст помещался в ограниченную область интерфейса.
 std::wstring shorten(const std::wstring& text, std::size_t maxLength) {
     if (text.size() <= maxLength) {
         return text;
@@ -116,10 +127,15 @@ std::wstring shorten(const std::wstring& text, std::size_t maxLength) {
     return cut + L"…";
 }
 
+// Функция isLowStock — проверяет, требует ли позиция пополнения:
+// остаток ниже минимального или равен нулю.
 bool isLowStock(const Item& item) {
     return item.quantity < item.minStock || item.quantity == 0;
 }
 
+// Функция operationColor — возвращает цвет текста для типа операции в журнале:
+// приход и добавление — зелёный, расход — оранжевый, инвентаризация — синий,
+// удаление — красный, остальные — серый.
 COLORREF operationColor(const std::string& type) {
     if (type == "Приход" || type == "Добавление") {
         return Theme::GreenDark;
@@ -136,6 +152,8 @@ COLORREF operationColor(const std::string& type) {
     return Theme::Muted;
 }
 
+// Функция drawPanel — рисует белую панель-карточку с тенью, скруглёнными углами
+// и тонкой рамкой. Основа всех блоков интерфейса.
 void drawPanel(Graphics& g, const RectF& rect, float radius) {
     drawCardShadow(g, rect, radius);
     fillRound(g, rect, radius, color(Theme::Card));
@@ -143,6 +161,8 @@ void drawPanel(Graphics& g, const RectF& rect, float radius) {
                 color(Theme::Border), 1.0f);
 }
 
+// Функция drawBadge — рисует небольшой цветной значок-плашку с текстом по центру
+// (например, статус «В норме» или «Дефицит» в таблице).
 void drawBadge(Graphics& g, const RectF& rect, const std::wstring& text, COLORREF fill, COLORREF border,
                COLORREF textColor) {
     float radius = rect.Height / 2.0f;
@@ -153,6 +173,8 @@ void drawBadge(Graphics& g, const RectF& rect, const std::wstring& text, COLORRE
              StringAlignmentCenter, false);
 }
 
+// Функция pointInScrollArea — проверяет, попал ли курсор в область полосы прокрутки
+// с небольшим запасом по краям, чтобы по ней было удобно попадать мышью.
 bool pointInScrollArea(const RectF& track, int x, int y) {
     if (track.Width <= 0.0f) {
         return false;
@@ -161,6 +183,9 @@ bool pointInScrollArea(const RectF& track, int x, int y) {
            static_cast<float>(y) >= track.Y - 2.0f && static_cast<float>(y) <= track.Y + track.Height + 2.0f;
 }
 
+// Оконная процедура поля поиска (подкласс стандартного поля EDIT).
+// Перехватывает нажатия Enter, Esc, F1, F5, Ctrl+N и Ctrl+F и пересылает их
+// главному окну, чтобы горячие клавиши работали и при вводе текста в поиске.
 LRESULT CALLBACK searchSubclassProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR,
                                     DWORD_PTR) {
     if (message == WM_KEYDOWN) {
@@ -183,6 +208,10 @@ LRESULT CALLBACK searchSubclassProc(HWND hwnd, UINT message, WPARAM wParam, LPAR
 
 }  // namespace
 
+// Конструктор главного окна — задаёт начальные значения всех полей:
+// пустая страница «Обзор», нулевая прокрутка, фильтры «все», нет выбранной строки.
+// Затем определяет папку программы (baseDir_) по пути к исполняемому файлу —
+// от неё считаются папки data и reports.
 MainWindow::MainWindow(HINSTANCE instance, bool showHelpOnStart)
     : instance_(instance),
       hwnd_(nullptr),
@@ -223,6 +252,7 @@ MainWindow::MainWindow(HINSTANCE instance, bool showHelpOnStart)
     selectedCode_.clear();
 }
 
+// Деструктор — освобождает шрифт и кисть, созданные для поля поиска.
 MainWindow::~MainWindow() {
     if (editFont_ != nullptr) {
         DeleteObject(editFont_);
@@ -232,6 +262,8 @@ MainWindow::~MainWindow() {
     }
 }
 
+// Метод fullPathFor — превращает относительный путь (например, data/warehouse.csv)
+// в полный путь от папки программы: заменяет «/» на «\» и добавляет baseDir_.
 std::wstring MainWindow::fullPathFor(const std::wstring& relative) const {
     std::wstring rel = relative;
     for (std::size_t i = 0; i < rel.size(); ++i) {
@@ -245,6 +277,9 @@ std::wstring MainWindow::fullPathFor(const std::wstring& relative) const {
     return baseDir_ + L"\\" + rel;
 }
 
+// Метод create — регистрирует класс окна и создаёт главное окно размером 1380×860.
+// Если экран меньше, размер окна уменьшается под него. Окно ставится по центру,
+// показывается вызывающему потоку, а при необходимости сразу открывается справка.
 bool MainWindow::create() {
     WNDCLASSEXW wc;
     ZeroMemory(&wc, sizeof(wc));
@@ -290,6 +325,9 @@ bool MainWindow::create() {
     return true;
 }
 
+// Метод run — главный цикл программы: получает сообщения Windows,
+// переводит их и передаёт нужному окну, пока окно не закроется.
+// Возвращает код выхода из сообщения WM_QUIT.
 int MainWindow::run() {
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -299,6 +337,9 @@ int MainWindow::run() {
     return static_cast<int>(msg.wParam);
 }
 
+// Оконная процедура главного окна (статическая). При создании окна (WM_NCCREATE)
+// сохраняет указатель на объект MainWindow в данных окна, чтобы потом передавать
+// сообщения его методу handleMessage.
 LRESULT CALLBACK MainWindow::windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
     MainWindow* self = reinterpret_cast<MainWindow*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
     if (message == WM_NCCREATE) {
@@ -306,7 +347,7 @@ LRESULT CALLBACK MainWindow::windowProc(HWND hwnd, UINT message, WPARAM wParam, 
         self = static_cast<MainWindow*>(createInfo->lpCreateParams);
         self->hwnd_ = hwnd;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
-        // Let the default handler finish WM_NCCREATE so the window caption is applied.
+        // Передаём WM_NCCREATE обработчику по умолчанию, чтобы Windows применила заголовок окна.
         return DefWindowProcW(hwnd, message, wParam, lParam);
     }
     if (self == nullptr) {
@@ -315,6 +356,10 @@ LRESULT CALLBACK MainWindow::windowProc(HWND hwnd, UINT message, WPARAM wParam, 
     return self->handleMessage(message, wParam, lParam);
 }
 
+// Метод onCreate — начальная настройка окна после его создания:
+// создаёт папки data и reports, шрифт и поле ввода поиска, настраивает подкласс поиска,
+// загружает данные склада, строит списки категорий и фильтры, расставляет кнопки
+// и показывает предупреждение, если файлы данных были повреждены.
 void MainWindow::onCreate() {
     SetCurrentDirectoryW(baseDir_.c_str());
     CreateDirectoryW(fullPathFor(L"data").c_str(), nullptr);
@@ -348,6 +393,10 @@ void MainWindow::onCreate() {
     }
 }
 
+// Метод loadData — загружает данные склада из CSV-файлов при запуске.
+// Если файла номенклатуры ещё нет (первый запуск), заполняет склад
+// демонстрационными данными и сразу сохраняет их. Если файлы не читаются,
+// также показывает демонстрационные данные и выводит предупреждение.
 void MainWindow::loadData() {
     loadWarning_.clear();
     std::string error;
@@ -364,6 +413,9 @@ void MainWindow::loadData() {
     }
 }
 
+// Метод saveData — сохраняет данные склада в файлы data/warehouse.csv и data/operations.csv.
+// При ошибке (и если showError=true) показывает всплывающее уведомление с текстом ошибки.
+// Возвращает true при успешном сохранении.
 bool MainWindow::saveData(bool showError) {
     std::string error;
     if (warehouse_.save("data/warehouse.csv", "data/operations.csv", &error)) {
@@ -376,6 +428,9 @@ bool MainWindow::saveData(bool showError) {
     return false;
 }
 
+// Метод reloadData — перечитывает данные с диска по клавише F5 (или после правки файлов).
+// После загрузки обновляет категории, фильтры, прокрутку и выделение,
+// затем перерисовывает окно.
 void MainWindow::reloadData() {
     std::string error;
     if (!warehouse_.load("data/warehouse.csv", "data/operations.csv", &error)) {
@@ -399,6 +454,9 @@ void MainWindow::reloadData() {
     InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+// Метод refreshCategories — собирает список уникальных категорий товаров
+// из текущей номенклатуры для выпадающего фильтра на странице «Номенклатура».
+// Если выбранная категория исчезла, фильтр сбрасывается на «Все категории».
 void MainWindow::refreshCategories() {
     categoryCount_ = 0;
     const Item* items = warehouse_.items();
@@ -420,6 +478,8 @@ void MainWindow::refreshCategories() {
     }
 }
 
+// Метод searchQuery — возвращает текст из поля поиска без пробелов по краям.
+// Если поле ещё не создано, возвращает пустую строку.
 std::wstring MainWindow::searchQuery() const {
     if (searchEdit_ == nullptr) {
         return L"";
@@ -434,6 +494,8 @@ std::wstring MainWindow::searchQuery() const {
     return trimWide(text);
 }
 
+// Метод focusSearch — переводит фокус на поле поиска и выделяет в нём весь текст.
+// Работает только на страницах «Номенклатура» и «Журнал операций».
 void MainWindow::focusSearch() {
     if (searchEdit_ == nullptr || (page_ != PAGE_ITEMS && page_ != PAGE_OPERATIONS)) {
         return;
@@ -443,6 +505,10 @@ void MainWindow::focusSearch() {
     InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+// Метод rebuildFilter — заново строит список видимых позиций номенклатуры
+// с учётом выбранной категории и строки поиска (поиск по названию, артикулу и категории).
+// Если выбранная позиция пропала из списка, выделение сбрасывается.
+// В конце ограничивает прокрутку, чтобы не уйти за пределы списка.
 void MainWindow::rebuildFilter() {
     filteredCount_ = 0;
     std::wstring query = lowerWide(searchQuery());
@@ -473,6 +539,9 @@ void MainWindow::rebuildFilter() {
     }
 }
 
+// Метод rebuildOpFilter — строит список видимых операций журнала без учёта выбранного типа
+// (все / поступление / расход / инвентаризация / изменения) и строки поиска.
+// Операции показываются от новых к старым (цикл идёт с конца журнала).
 void MainWindow::rebuildOpFilter() {
     opFilteredCount_ = 0;
     std::wstring query = lowerWide(searchQuery());
@@ -514,6 +583,9 @@ void MainWindow::rebuildOpFilter() {
     }
 }
 
+// Метод setPage — переключает страницу приложения (обзор, номенклатура, журнал, отчёты).
+// При смене страницы сбрасывает подсветку и состояние кнопок, очищает поиск,
+// меняет подсказку в поле поиска, перестраивает фильтр и расставляет кнопки.
 void MainWindow::setPage(Page page) {
     if (page_ != page) {
         page_ = page;
@@ -543,6 +615,8 @@ void MainWindow::setPage(Page page) {
     InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+// Метод positionSearchEdit — показывает поле поиска на нужной странице
+// и размещает его поверх нарисованной области поиска. На других страницах поле скрыто.
 void MainWindow::positionSearchEdit() {
     if (searchEdit_ == nullptr) {
         return;
@@ -560,6 +634,11 @@ void MainWindow::positionSearchEdit() {
     ShowWindow(searchEdit_, SW_SHOWNA);
 }
 
+// Метод layoutButtons — расставляет кнопки текущей страницы в зависимости от размера окна.
+// Кнопки боковой панели (навигация) создаются всегда, остальные — по странице:
+// быстрые действия на обзоре, операции с товаром в номенклатуре, фильтр и экспорт в журнале,
+// кнопки отчётов. Здесь же включаются или выключаются кнопки по наличию выделения
+// и пересчитываются размеры области таблицы и прокрутка.
 void MainWindow::layoutButtons(int w, int h) {
     buttonCount_ = 0;
     if (w <= 0 || h <= 0) {
@@ -665,6 +744,8 @@ void MainWindow::layoutButtons(int w, int h) {
     }
 }
 
+// Метод selectedItem — возвращает карточку выбранной позиции или nullptr,
+// если ничего не выбрано или позиция удалена.
 const Item* MainWindow::selectedItem() const {
     if (selectedCode_.empty()) {
         return nullptr;
@@ -672,6 +753,8 @@ const Item* MainWindow::selectedItem() const {
     return warehouse_.findItem(selectedCode_);
 }
 
+// Метод selectedRow — возвращает номер выбранной строки в отфильтрованном списке
+// или -1, если строка не выбрана.
 int MainWindow::selectedRow() const {
     if (selectedCode_.empty()) {
         return -1;
@@ -685,6 +768,8 @@ int MainWindow::selectedRow() const {
     return -1;
 }
 
+// Метод ensureSelectionVisible — прокручивает таблицу так, чтобы выбранная строка
+// была видна на экране (если она выше или ниже видимой области).
 void MainWindow::ensureSelectionVisible() {
     int row = selectedRow();
     if (row < 0 || itemVisibleRows_ <= 0) {
@@ -704,6 +789,9 @@ void MainWindow::ensureSelectionVisible() {
     }
 }
 
+// Метод moveSelection — перемещает выделение на delta строк вверх или вниз.
+// Если ничего не выбрано, выбирает первую или последнюю строку.
+// После перемещения следит, чтобы строка осталась видимой.
 void MainWindow::moveSelection(int delta) {
     if (filteredCount_ <= 0) {
         return;
@@ -724,6 +812,8 @@ void MainWindow::moveSelection(int delta) {
     ensureSelectionVisible();
 }
 
+// Метод selectRow — выбирает строку по её номеру в отфильтрованном списке:
+// запоминает артикул позиции и включает кнопки операций (приход, расход, удаление и др.).
 void MainWindow::selectRow(int row) {
     if (row < 0 || row >= filteredCount_) {
         return;
@@ -737,6 +827,8 @@ void MainWindow::selectRow(int row) {
     }
 }
 
+// Метод itemRowAt — определяет, на какую строку таблицы номенклатуры попал курсор (x, y).
+// Возвращает индекс строки в отфильтрованном списке или -1, если курсор вне строк.
 int MainWindow::itemRowAt(int x, int y, int w, int h) const {
     if (page_ != PAGE_ITEMS) {
         return -1;
@@ -759,6 +851,8 @@ int MainWindow::itemRowAt(int x, int y, int w, int h) const {
     return index;
 }
 
+// Метод opRowAt — определяет, на какую строку таблицы журнала операций попал курсор.
+// Возвращает индекс строки в отфильтрованном списке или -1, если курсор вне строк.
 int MainWindow::opRowAt(int x, int y, int w, int h) const {
     if (page_ != PAGE_OPERATIONS) {
         return -1;
@@ -781,6 +875,8 @@ int MainWindow::opRowAt(int x, int y, int w, int h) const {
     return index;
 }
 
+// Метод hitButton — находит видимую доступную кнопку под точкой (x, y).
+// Возвращает номер кнопки или -1, если под курсором кнопки нет.
 int MainWindow::hitButton(int x, int y) const {
     for (int i = 0; i < buttonCount_; ++i) {
         const UiButton& button = buttons_[i];
@@ -791,6 +887,8 @@ int MainWindow::hitButton(int x, int y) const {
     return -1;
 }
 
+// Метод findButton — находит кнопку по её номеру среди кнопок текущей страницы.
+// Возвращает указатель на кнопку или nullptr, если такой кнопки нет.
 const UiButton* MainWindow::findButton(int id) const {
     for (int i = 0; i < buttonCount_; ++i) {
         if (buttons_[i].id == id) {
@@ -800,6 +898,8 @@ const UiButton* MainWindow::findButton(int id) const {
     return nullptr;
 }
 
+// Метод showToast — показывает всплывающее уведомление в правом нижнем углу окна.
+// Текст и цвет запоминаются, включается таймер, чтобы уведомление исчезло через 3,2 секунды.
 void MainWindow::showToast(const std::wstring& text, COLORREF accent) {
     toastText_ = text;
     toastColor_ = accent;
@@ -810,6 +910,9 @@ void MainWindow::showToast(const std::wstring& text, COLORREF accent) {
     }
 }
 
+// Метод updateScrollFromMouse — пересчитывает прокрутку при перетаскивании ползунка.
+// Для таблицы номенклатуры (scrollDrag_ == 1) и журнала операций (scrollDrag_ == 2)
+// положение курсора переводится в номер верхней видимой строки.
 void MainWindow::updateScrollFromMouse(int y) {
     if (scrollDrag_ == 1) {
         int maxScroll = std::max(0, filteredCount_ - itemVisibleRows_);
@@ -846,6 +949,10 @@ void MainWindow::updateScrollFromMouse(int y) {
     }
 }
 
+// Метод handleHotkey — обрабатывает горячие клавиши главного окна:
+// F1 — справка, F5 — перечитать данные, Ctrl+N — добавить товар, Ctrl+F — поиск,
+// Esc — снять выделение или очистить поиск, Enter — редактировать товар,
+// Delete — удалить выбранный товар.
 void MainWindow::handleHotkey(WPARAM key) {
     bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     if (key == VK_F1) {
@@ -901,6 +1008,9 @@ void MainWindow::handleHotkey(WPARAM key) {
     }
 }
 
+// Метод showCategoryMenu — открывает выпадающее меню выбора категории
+// под кнопкой фильтра. В меню пункт «Все категории» и все найденные категории;
+// выбранная категория отмечается галочкой. После выбора список товаров фильтруется.
 void MainWindow::showCategoryMenu() {
     const UiButton* button = findButton(ID_CATEGORY);
     if (button == nullptr) {
@@ -943,6 +1053,9 @@ void MainWindow::showCategoryMenu() {
     }
 }
 
+// Метод showOperationFilterMenu — открывает выпадающее меню фильтра журнала операций:
+// все операции, поступление, расход, инвентаризация, изменения карточек.
+// После выбора список операций перестраивается.
 void MainWindow::showOperationFilterMenu() {
     const UiButton* button = findButton(ID_OPS_FILTER);
     if (button == nullptr) {
@@ -976,6 +1089,9 @@ void MainWindow::showOperationFilterMenu() {
     }
 }
 
+// Метод openAddDialog — добавляет новый товар: открывает окно карточки, проверяет
+// результат через Warehouse::addItem, сбрасывает мешающий фильтр, обновляет списки,
+// сохраняет данные и показывает уведомление об успехе.
 void MainWindow::openAddDialog() {
     Item initial;
     initial.unit = "шт";
@@ -1010,6 +1126,9 @@ void MainWindow::openAddDialog() {
     showToast(L"Товар «" + shorten(widen(result.name), 28) + L"» добавлен", Theme::GreenDark);
 }
 
+// Метод openEditDialog — редактирует выбранный товар: открывает окно карточки
+// с текущими данными, сохраняет изменения через Warehouse::updateItem,
+// обновляет списки и данные на диске, показывает уведомление.
 void MainWindow::openEditDialog() {
     const Item* item = selectedItem();
     if (item == nullptr) {
@@ -1037,6 +1156,9 @@ void MainWindow::openEditDialog() {
     showToast(L"Карточка товара обновлена", Theme::GreenDark);
 }
 
+// Метод openReceiveDialog — оформляет приход выбранного товара: открывает окно ввода
+// количества и комментария, вызывает Warehouse::receive, обновляет таблицы,
+// сохраняет данные и показывает сообщение «Приход оформлен».
 void MainWindow::openReceiveDialog() {
     const Item* item = selectedItem();
     if (item == nullptr) {
@@ -1062,6 +1184,9 @@ void MainWindow::openReceiveDialog() {
     showToast(L"Приход оформлен: +" + intText(quantity) + L" " + widen(snapshot.unit), Theme::GreenDark);
 }
 
+// Метод openIssueDialog — оформляет расход выбранного товара: открывает окно ввода
+// количества и комментария, вызывает Warehouse::issue, обновляет таблицы,
+// сохраняет данные и показывает сообщение «Расход оформлен».
 void MainWindow::openIssueDialog() {
     const Item* item = selectedItem();
     if (item == nullptr) {
@@ -1087,6 +1212,9 @@ void MainWindow::openIssueDialog() {
     showToast(L"Расход оформлен: −" + intText(quantity) + L" " + widen(snapshot.unit), Theme::AmberDark);
 }
 
+// Метод openInventoryDialog — проводит инвентаризацию выбранного товара:
+// открывает окно ввода фактического остатка, вызывает Warehouse::inventory,
+// сохраняет данные и сообщает результат: недостача, излишек или расхождений нет.
 void MainWindow::openInventoryDialog() {
     const Item* item = selectedItem();
     if (item == nullptr) {
@@ -1119,6 +1247,9 @@ void MainWindow::openInventoryDialog() {
     }
 }
 
+// Метод deleteSelectedItem — удаляет выбранный товар после подтверждения.
+// В окне подтверждения предупреждает, что остаток будет списан, а запись
+// об удалении останется в журнале. После удаления обновляет списки и сохраняет данные.
 void MainWindow::deleteSelectedItem() {
     const Item* item = selectedItem();
     if (item == nullptr) {
@@ -1150,6 +1281,10 @@ void MainWindow::deleteSelectedItem() {
     showToast(L"Товар «" + shorten(name, 28) + L"» удалён", Theme::GreenDark);
 }
 
+// Метод openReport — формирует и сохраняет отчёт выбранного вида.
+// action: 0 — сохранить TXT, 1 — сохранить CSV, 2 — отправить на печать.
+// Если печать не удалась, отчёт открывается в Блокноте с подсказкой про Ctrl+P.
+// Путь к последнему сохранённому файлу запоминается.
 void MainWindow::openReport(ReportKind kind, int action) {
     std::string generatedAt = currentDateTime();
     std::string saved;
@@ -1180,6 +1315,8 @@ void MainWindow::openReport(ReportKind kind, int action) {
     }
 }
 
+// Метод openReportsFolder — открывает папку reports в Проводнике Windows.
+// Если папки нет, она предварительно создаётся.
 void MainWindow::openReportsFolder() {
     std::wstring folder = fullPathFor(L"reports");
     CreateDirectoryW(folder.c_str(), nullptr);
@@ -1192,6 +1329,9 @@ void MainWindow::openReportsFolder() {
     }
 }
 
+// Метод handleButton — обрабатывает нажатие кнопки по её номеру:
+// переходы по разделам, добавление и редактирование товара, приход, расход,
+// инвентаризация, фильтры, экспорт журнала и кнопки отчётов.
 void MainWindow::handleButton(int id) {
     switch (id) {
         case ID_NAV_DASHBOARD:
@@ -1259,6 +1399,9 @@ void MainWindow::handleButton(int id) {
     }
 }
 
+// Метод paintButtons — рисует кнопки с номерами в заданном диапазоне.
+// Нужен, чтобы рисовать кнопки в нужном порядке: например, кнопки шапки —
+// после левой панели, а не все сразу.
 void MainWindow::paintButtons(Graphics& g, int minId, int maxId) const {
     for (int i = 0; i < buttonCount_; ++i) {
         const UiButton& button = buttons_[i];
@@ -1269,6 +1412,8 @@ void MainWindow::paintButtons(Graphics& g, int minId, int maxId) const {
     }
 }
 
+// Метод paint — полностью перерисовывает окно: фон, боковую панель, шапку,
+// содержимое текущей страницы, строку состояния и всплывающее уведомление.
 void MainWindow::paint(Graphics& g, int w, int h) {
     g.Clear(color(Theme::Bg));
     paintSidebar(g, w, h);
@@ -1291,6 +1436,9 @@ void MainWindow::paint(Graphics& g, int w, int h) {
     paintToast(g, w, h);
 }
 
+// Метод paintSidebar — рисует левую боковую панель: логотип и название,
+// кнопки разделов с подсветкой активного и счётчиками, блок помощи
+// и подпись с автором и версией.
 void MainWindow::paintSidebar(Graphics& g, int w, int h) {
     (void)w;
     LinearGradientBrush background(PointF(0.0f, 0.0f), PointF(0.0f, static_cast<float>(h)), Color(255, 17, 24, 39),
@@ -1351,6 +1499,9 @@ void MainWindow::paintSidebar(Graphics& g, int w, int h) {
              color(RGB(100, 116, 139)), FontStyleRegular, StringAlignmentNear, StringAlignmentCenter, true);
 }
 
+// Метод paintHeader — рисует верхнюю часть страницы: заголовок раздела,
+// подзаголовок с текущими показателями и поле поиска на страницах
+// «Номенклатура» и «Журнал операций».
 void MainWindow::paintHeader(Graphics& g, int w, int h) {
     (void)h;
     const wchar_t* title = L"Панель управления";
@@ -1392,12 +1543,15 @@ void MainWindow::paintHeader(Graphics& g, int w, int h) {
     (void)w;
 }
 
+// Метод paintDashboard — рисует главную страницу «Панель управления»:
+// четыре карточки показателей (позиции, стоимость запасов, дефицит, операции),
+// диаграмму стоимости по категориям, список дефицитных позиций и последние операции.
 void MainWindow::paintDashboard(Graphics& g, int w, int h) {
     const float cx = static_cast<float>(kContentX);
     const float cw = static_cast<float>(w - kContentX - kRightMargin);
     paintButtons(g, ID_Q_ADD, ID_Q_HELP);
 
-    // Statistic cards.
+    // Верхний ряд — четыре карточки с основными показателями склада.
     const float gap = 16.0f;
     const float cardW = (cw - gap * 3.0f) / 4.0f;
     const float cardY = 142.0f;
@@ -1459,7 +1613,7 @@ void MainWindow::paintDashboard(Graphics& g, int w, int h) {
                  StringAlignmentNear, StringAlignmentCenter, true);
     }
 
-    // Second row: low stock list and latest operations.
+    // Второй ряд — позиции, требующие пополнения, и последние операции журнала.
     const float row2Y = cardY + cardH + 16.0f;
     const float row2H = 232.0f;
     const float leftW = (cw - 16.0f) * 0.56f;
@@ -1538,7 +1692,7 @@ void MainWindow::paintDashboard(Graphics& g, int w, int h) {
                  13.0f, color(Theme::Muted));
     }
 
-    // Third row: stock value by category.
+    // Третий ряд — диаграмма стоимости запасов по категориям.
     const float row3Y = row2Y + row2H + 16.0f;
     float row3H = static_cast<float>(h - kStatusH - 14) - row3Y;
     if (row3H < 80.0f) {
@@ -1602,6 +1756,9 @@ void MainWindow::paintDashboard(Graphics& g, int w, int h) {
     }
 }
 
+// Метод paintItems — рисует страницу «Номенклатура»: таблицу с заголовками столбцов,
+// строками товаров (выделение, подсветка под курсором, статус «В норме» или «Дефицит»),
+// полосу прокрутки и сообщение «Ничего не найдено», если фильтр ничего не дал.
 void MainWindow::paintItems(Graphics& g, int w, int h) {
     paintButtons(g, ID_ADD, ID_DELETE);
     TableGeometry t = tableGeometry(w, h);
@@ -1708,6 +1865,9 @@ void MainWindow::paintItems(Graphics& g, int w, int h) {
     }
 }
 
+// Метод paintOperations — рисует страницу «Журнал операций»: таблицу операций
+// (дата, тип с цветной точкой, товар, изменение со знаком, остаток до и после,
+// комментарий), полосу прокрутки и сообщение, если операций не найдено.
 void MainWindow::paintOperations(Graphics& g, int w, int h) {
     paintButtons(g, ID_OPS_FILTER, ID_OPS_EXPORT);
     TableGeometry t = tableGeometry(w, h);
@@ -1814,6 +1974,9 @@ void MainWindow::paintOperations(Graphics& g, int w, int h) {
     }
 }
 
+// Метод paintReports — рисует страницу «Отчёты»: три карточки отчётов
+// (ведомость остатков, дефицит запасов, журнал операций) с кнопками TXT, CSV и «Печать»,
+// а также панель папки отчётов с именем последнего сохранённого файла.
 void MainWindow::paintReports(Graphics& g, int w, int h) {
     const float cx = static_cast<float>(kContentX);
     const float cw = static_cast<float>(w - kContentX - kRightMargin);
@@ -1874,6 +2037,8 @@ void MainWindow::paintReports(Graphics& g, int w, int h) {
     }
 }
 
+// Метод paintStatusBar — рисует нижнюю строку состояния: зелёную точку,
+// сведения об автоматическом сохранении данных и подсказку по горячим клавишам.
 void MainWindow::paintStatusBar(Graphics& g, int w, int h) {
     float y = static_cast<float>(h - kStatusH);
     SolidBrush background(color(Theme::Card));
@@ -1891,6 +2056,9 @@ void MainWindow::paintStatusBar(Graphics& g, int w, int h) {
              color(Theme::Muted), FontStyleRegular, StringAlignmentFar, StringAlignmentCenter, true);
 }
 
+// Метод paintToast — рисует всплывающее уведомление в правом нижнем углу окна.
+// Если текста нет или время показа истекло, уведомление не рисуется.
+// Ширина плашки подбирается по длине текста и ограничивается шириной окна.
 void MainWindow::paintToast(Graphics& g, int w, int h) {
     if (toastText_.empty() || GetTickCount64() > toastUntil_) {
         return;
@@ -1918,6 +2086,16 @@ void MainWindow::paintToast(Graphics& g, int w, int h) {
              FontStyleRegular, StringAlignmentNear, StringAlignmentCenter, true);
 }
 
+// Метод handleMessage обрабатывает все сообщения главного окна:
+// WM_PAINT — перерисовка окна через двойную буферизацию (в отдельный буфер, без мерцания),
+// WM_CREATE — начальная настройка окна, WM_SIZE — пересчёт раскладки при изменении размера,
+// WM_GETMINMAXINFO — минимальный размер окна, WM_MOUSEMOVE / WM_MOUSELEAVE — подсветка
+// под курсором, WM_LBUTTONDOWN / WM_LBUTTONUP — кнопки и перетаскивание ползунка,
+// WM_LBUTTONDBLCLK — редактирование товара по двойному щелчку,
+// WM_MOUSEWHEEL — прокрутка колесом, WM_SETCURSOR — курсор «рука»,
+// WM_KEYDOWN и kHotkeyMessage — горячие клавиши, WM_COMMAND — ввод в поле поиска,
+// WM_TIMER — скрытие уведомления, WM_CTLCOLOREDIT — цвета поля поиска,
+// WM_CLOSE и WM_DESTROY — завершение работы программы.
 LRESULT MainWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
         case WM_ERASEBKGND:

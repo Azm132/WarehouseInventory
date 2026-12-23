@@ -3,34 +3,41 @@
 
 #include <string>
 
-// One warehouse position (nomenclature card).
+// Структура Item описывает одну позицию номенклатуры, то есть карточку товара на складе:
+// артикул, наименование, категорию, единицу измерения, остаток, минимум и цену.
 struct Item {
-    std::string code;       // unique article code
-    std::string name;       // display name
-    std::string category;   // group used for filtering and charts
-    std::string unit;       // piece, kilogram, litre, pack, metre, set
-    int quantity;           // current accounting stock
-    int minStock;           // minimum allowed stock
-    double price;           // price per unit, roubles
+    std::string code;       // уникальный артикул товара, например EL-1001
+    std::string name;       // наименование товара для показа в таблицах и отчётах
+    std::string category;   // категория товара: по ней работает фильтр и строится диаграмма
+    std::string unit;       // единица измерения: шт, м, упак, кг и т. п.
+    int quantity;           // текущий учётный остаток на складе
+    int minStock;           // минимально допустимый остаток (по нему ищется дефицит)
+    double price;           // цена за одну единицу, рубли
 };
 
-// One entry of the immutable operations journal.
+// Структура Operation описывает одну запись журнала операций.
+// Записи журнала не изменяются и не удаляются: новые записи только добавляются в конец.
 struct Operation {
-    int id;
-    std::string dateTime;   // DD.MM.YYYY HH:MM
-    std::string type;       // Addition, Receipt, Issue, Inventory, Edit, Removal
-    std::string itemCode;
-    std::string itemName;
-    int delta;              // signed change of quantity
-    int beforeQty;
-    int afterQty;
-    std::string note;
+    int id;                 // порядковый номер операции
+    std::string dateTime;   // дата и время операции в формате ДД.ММ.ГГГГ ЧЧ:ММ
+    std::string type;       // тип: Добавление, Приход, Расход, Инвентаризация, Редактирование, Удаление
+    std::string itemCode;   // артикул товара, к которому относится операция
+    std::string itemName;   // наименование товара на момент выполнения операции
+    int delta;              // изменение остатка со знаком: плюс — приход, минус — расход
+    int beforeQty;          // остаток товара до операции
+    int afterQty;           // остаток товара после операции
+    std::string note;       // комментарий пользователя к операции
 };
 
-// Upper-case Latin part of an article code and remove outer spaces.
+// Функция normalizeItemCode приводит артикул к единому виду:
+// обрезает пробелы по краям и переводит латинские буквы в верхний регистр.
+// Нужна, чтобы записи « el-1001 » и «EL-1001» считались одним и тем же товаром.
 std::string normalizeItemCode(const std::string& code);
 
-// Check all fields of the item and write a user-friendly message on failure.
+// Функция validateItem проверяет все поля карточки товара перед сохранением:
+// артикул, наименование, категорию, единицу измерения, остаток, минимум и цену.
+// Если поле заполнено неверно, функция возвращает false и записывает текст ошибки
+// в строку по указателю error, чтобы интерфейс мог показать сообщение пользователю.
 bool validateItem(const Item& item, std::string* error);
 
 #endif

@@ -5,21 +5,25 @@
 
 #include <string>
 
+// Виды отчётов, которые умеет формировать программа.
 enum ReportKind {
-    REPORT_STOCK = 0,
-    REPORT_LOW_STOCK = 1,
-    REPORT_OPERATIONS = 2
+    REPORT_STOCK = 0,       // ведомость остатков на складе
+    REPORT_LOW_STOCK = 1,   // список позиций с дефицитом
+    REPORT_OPERATIONS = 2   // журнал движения товаров
 };
 
-// Human-readable report name and short ASCII file prefix.
+// Функции возвращают название отчёта для пользователя (reportDisplayName)
+// и короткий латинский префикс для имени файла (reportFilePrefix).
 std::string reportDisplayName(ReportKind kind);
 std::string reportFilePrefix(ReportKind kind);
 
-// Build a printable text report or an Excel-friendly CSV document.
+// Функции собирают отчёт в виде текста для печати (buildReportText)
+// или в виде CSV-файла для открытия в Excel (buildReportCsv).
 std::string buildReportText(ReportKind kind, const Warehouse& warehouse, const std::string& generatedAt);
 std::string buildReportCsv(ReportKind kind, const Warehouse& warehouse);
 
-// Save the report into the folder and return the relative path of the created file.
+// Функция сохраняет отчёт в указанную папку и возвращает путь к созданному файлу.
+// При ошибке возвращает false и записывает текст ошибки в error.
 bool saveReportFile(ReportKind kind, bool asCsv, const Warehouse& warehouse,
                     const std::string& generatedAt, const std::string& folder,
                     std::string& savedPath, std::string& error);

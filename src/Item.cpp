@@ -6,6 +6,9 @@
 
 namespace {
 
+// Функция hasControlChars — проверяет строку на служебные символы (код меньше 32).
+// Такие символы (табуляция, перевод строки и др.) ломают CSV-файлы и таблицы,
+// поэтому в текстовых полях карточки товара они запрещены.
 bool hasControlChars(const std::string& value) {
     for (std::size_t i = 0; i < value.size(); ++i) {
         unsigned char ch = static_cast<unsigned char>(value[i]);
@@ -18,10 +21,19 @@ bool hasControlChars(const std::string& value) {
 
 }  // namespace
 
+// Функция normalizeItemCode — приводит артикул к единому виду:
+// обрезает пробелы по краям и переводит латинские буквы в верхний регистр.
+// Благодаря этому « el-1001 » и «EL-1001» считаются одним и тем же артикулом.
 std::string normalizeItemCode(const std::string& code) {
     return toUpperAscii(trim(code));
 }
 
+// Функция validateItem — проверяет корректность всех полей карточки товара.
+// Сначала проверяется артикул (не пустой, до 24 символов, допустимые знаки),
+// затем наименование, категория и единица измерения (не пустые, ограничение длины,
+// отсутствие служебных символов), потом остаток, минимум и цена (диапазоны значений).
+// Если поле заполнено неверно — возвращает false и записывает текст ошибки в error,
+// чтобы интерфейс показал понятное сообщение пользователю.
 bool validateItem(const Item& item, std::string* error) {
     std::string code = normalizeItemCode(item.code);
     if (code.empty()) {

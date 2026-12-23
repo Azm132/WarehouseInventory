@@ -10,6 +10,9 @@ namespace {
 
 const int kLineWidth = 116;
 
+// Функция utf8Chars — считает количество символов в строке в кодировке UTF-8.
+// Русские буквы занимают два байта, поэтому длина в байтах не равна длине в символах.
+// Функция считает только ведущие байты символов (все байты, кроме 10xxxxxx).
 int utf8Chars(const std::string& text) {
     int count = 0;
     for (std::size_t i = 0; i < text.size(); ++i) {
@@ -21,6 +24,8 @@ int utf8Chars(const std::string& text) {
     return count;
 }
 
+// Функция utf8Prefix — возвращает начало строки из maxChars символов UTF-8.
+// Нужна при обрезке длинных наименований, чтобы не разрезать русскую букву пополам.
 std::string utf8Prefix(const std::string& text, int maxChars) {
     if (maxChars <= 0) {
         return "";
@@ -38,6 +43,8 @@ std::string utf8Prefix(const std::string& text, int maxChars) {
     return text;
 }
 
+// Функция fitWidth — вписывает строку в заданную ширину, считая в символах.
+// Если строка длиннее, она обрезается, а в конец добавляется многоточие.
 std::string fitWidth(const std::string& text, int width) {
     if (width <= 0) {
         return "";
@@ -51,6 +58,8 @@ std::string fitWidth(const std::string& text, int width) {
     return utf8Prefix(text, width - 1) + "…";
 }
 
+// Функция padRight — выравнивает строку по левому краю: добавляет пробелы справа
+// до заданной ширины. Нужна для ровных столбцов в текстовых отчётах.
 std::string padRight(const std::string& text, int width) {
     std::string fitted = fitWidth(text, width);
     int missing = width - utf8Chars(fitted);
@@ -60,6 +69,8 @@ std::string padRight(const std::string& text, int width) {
     return fitted;
 }
 
+// Функция padLeft — выравнивает строку по правому краю: добавляет пробелы слева.
+// Применяется для чисел, чтобы разряды стояли друг под другом.
 std::string padLeft(const std::string& text, int width) {
     std::string fitted = fitWidth(text, width);
     int missing = width - utf8Chars(fitted);
@@ -70,6 +81,8 @@ std::string padLeft(const std::string& text, int width) {
     return spaces + fitted;
 }
 
+// Функция center — размещает строку по центру поля заданной ширины,
+// добавляя пробелы слева и справа. Используется для заголовков отчёта.
 std::string center(const std::string& text, int width) {
     std::string fitted = fitWidth(text, width);
     int missing = width - utf8Chars(fitted);
@@ -84,6 +97,8 @@ std::string center(const std::string& text, int width) {
     return result;
 }
 
+// Функция itemStatus — определяет статус позиции для отчёта:
+// «Нет в наличии» при нулевом остатке, «Ниже минимума» или «В норме».
 std::string itemStatus(const Item& item) {
     if (item.quantity == 0) {
         return "Нет в наличии";
@@ -94,6 +109,8 @@ std::string itemStatus(const Item& item) {
     return "В норме";
 }
 
+// Функция signedInt — форматирует целое число со знаком:
+// к положительному числу добавляет «+», отрицательное выводится со знаком минус.
 std::string signedInt(int value) {
     if (value > 0) {
         return "+" + formatInt(value);
@@ -101,6 +118,9 @@ std::string signedInt(int value) {
     return formatInt(value);
 }
 
+// Функция reportHeader — формирует шапку текстового отчёта:
+// рамку из символов «=», название отчёта, подзаголовок, дату формирования,
+// название программы и сведения об авторе.
 std::string reportHeader(const std::string& title, const std::string& subtitle,
                          const std::string& generatedAt) {
     std::string line(kLineWidth, '=');
@@ -115,6 +135,8 @@ std::string reportHeader(const std::string& title, const std::string& subtitle,
     return out.str();
 }
 
+// Функция reportFooter — формирует подвал отчёта:
+// место для подписи материально ответственного лица и даты.
 std::string reportFooter() {
     std::ostringstream out;
     out << "\r\n";
@@ -124,6 +146,8 @@ std::string reportFooter() {
     return out.str();
 }
 
+// Функция stockHeaderLine — составляет строку заголовков столбцов отчёта об остатках
+// с нужными ширинами колонок.
 std::string stockHeaderLine() {
     std::ostringstream out;
     out << padLeft("№", 3) << "  " << padRight("Артикул", 10) << "  "
@@ -134,6 +158,10 @@ std::string stockHeaderLine() {
     return out.str();
 }
 
+// Функция buildStockText — собирает текстовый отчёт об остатках на складе.
+// По каждой позиции выводит номер, артикул, наименование, единицу, остаток, минимум,
+// цену, сумму и статус. В конце выводит итоги: количество позиций, общий остаток,
+// стоимость запасов и число позиций, требующих пополнения.
 std::string buildStockText(const Warehouse& warehouse, const std::string& generatedAt) {
     std::ostringstream out;
     out << reportHeader("ОТЧЁТ ОБ ОСТАТКАХ НА СКЛАДЕ",
@@ -161,6 +189,9 @@ std::string buildStockText(const Warehouse& warehouse, const std::string& genera
     return out.str();
 }
 
+// Функция buildLowStockText — собирает текстовый отчёт о дефиците запасов.
+// В отчёт попадают только позиции с остатком ниже минимума или с нулевым остатком.
+// Для каждой считается дефицит и стоимость его закупки, в конце выводятся итоги.
 std::string buildLowStockText(const Warehouse& warehouse, const std::string& generatedAt) {
     std::ostringstream out;
     out << reportHeader("ОТЧЁТ О ДЕФИЦИТЕ ЗАПАСОВ",
@@ -201,6 +232,9 @@ std::string buildLowStockText(const Warehouse& warehouse, const std::string& gen
     return out.str();
 }
 
+// Функция buildOperationsText — собирает текстовый отчёт о движении товаров.
+// Выводит все записи журнала операций и в конце считает количество приходов,
+// расходов и инвентаризаций, а также общее изменение остатков.
 std::string buildOperationsText(const Warehouse& warehouse, const std::string& generatedAt) {
     std::ostringstream out;
     out << reportHeader("ОТЧЁТ О ДВИЖЕНИИ ТОВАРОВ",
@@ -244,6 +278,8 @@ std::string buildOperationsText(const Warehouse& warehouse, const std::string& g
     return out.str();
 }
 
+// Функция buildStockCsv — формирует CSV-файл отчёта об остатках для открытия в Excel.
+// Поля разделяются точкой с запятой, в начале файла записывается BOM для кодировки UTF-8.
 std::string buildStockCsv(const Warehouse& warehouse) {
     std::ostringstream out;
     out << "\xEF\xBB\xBF";
@@ -259,6 +295,7 @@ std::string buildStockCsv(const Warehouse& warehouse) {
     return out.str();
 }
 
+// Функция buildLowStockCsv — формирует CSV-файл отчёта о дефиците запасов.
 std::string buildLowStockCsv(const Warehouse& warehouse) {
     std::ostringstream out;
     out << "\xEF\xBB\xBF";
@@ -277,6 +314,7 @@ std::string buildLowStockCsv(const Warehouse& warehouse) {
     return out.str();
 }
 
+// Функция buildOperationsCsv — формирует CSV-файл отчёта о движении товаров.
 std::string buildOperationsCsv(const Warehouse& warehouse) {
     std::ostringstream out;
     out << "\xEF\xBB\xBF";
@@ -292,30 +330,42 @@ std::string buildOperationsCsv(const Warehouse& warehouse) {
 
 }  // namespace
 
+// Функция reportDisplayName — возвращает понятное пользователю название отчёта
+// по его виду.
 std::string reportDisplayName(ReportKind kind) {
     if (kind == REPORT_STOCK) return "Ведомость остатков";
     if (kind == REPORT_LOW_STOCK) return "Дефицит запасов";
     return "Журнал операций";
 }
 
+// Функция reportFilePrefix — возвращает латинский префикс имени файла отчёта:
+// stock_report, low_stock_report или operations_report.
 std::string reportFilePrefix(ReportKind kind) {
     if (kind == REPORT_STOCK) return "stock_report";
     if (kind == REPORT_LOW_STOCK) return "low_stock_report";
     return "operations_report";
 }
 
+// Функция buildReportText — выбирает по виду отчёта нужную функцию сборки
+// текстового отчёта и возвращает готовый текст.
 std::string buildReportText(ReportKind kind, const Warehouse& warehouse, const std::string& generatedAt) {
     if (kind == REPORT_STOCK) return buildStockText(warehouse, generatedAt);
     if (kind == REPORT_LOW_STOCK) return buildLowStockText(warehouse, generatedAt);
     return buildOperationsText(warehouse, generatedAt);
 }
 
+// Функция buildReportCsv — выбирает по виду отчёта нужную функцию сборки
+// CSV-отчёта и возвращает готовый текст.
 std::string buildReportCsv(ReportKind kind, const Warehouse& warehouse) {
     if (kind == REPORT_STOCK) return buildStockCsv(warehouse);
     if (kind == REPORT_LOW_STOCK) return buildLowStockCsv(warehouse);
     return buildOperationsCsv(warehouse);
 }
 
+// Функция saveReportFile — сохраняет отчёт в папку и возвращает путь к созданному файлу.
+// Имя файла состоит из префикса отчёта и расширения .txt или .csv.
+// Сначала содержимое пишется во временный файл .tmp, затем старый файл удаляется,
+// а временный переименовывается. При ошибке возвращает false и текст ошибки в error.
 bool saveReportFile(ReportKind kind, bool asCsv, const Warehouse& warehouse,
                     const std::string& generatedAt, const std::string& folder,
                     std::string& savedPath, std::string& error) {

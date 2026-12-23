@@ -11,6 +11,9 @@ namespace Ui {
 
 namespace {
 
+// Функция addRoundRect — строит контур прямоугольника со скруглёнными углами
+// из четырёх дуг. Радиус ограничивается половиной меньшей стороны,
+// чтобы углы не накладывались друг на друга.
 void addRoundRect(GraphicsPath& path, const RectF& r, float radius) {
     float limit = std::min(r.Width, r.Height) / 2.0f;
     float rad = std::max(0.0f, std::min(radius, limit));
@@ -26,6 +29,8 @@ void addRoundRect(GraphicsPath& path, const RectF& r, float radius) {
     path.CloseFigure();
 }
 
+// Функция drawCenteredGlyph — рисует один текстовый символ (например, «?»)
+// по центру заданной области. Используется для значка справки.
 void drawCenteredGlyph(Graphics& g, const wchar_t* glyph, const RectF& rect, float size,
                        const Color& c, INT style) {
     FontFamily family(L"Segoe UI");
@@ -40,6 +45,8 @@ void drawCenteredGlyph(Graphics& g, const wchar_t* glyph, const RectF& rect, flo
 
 }  // namespace
 
+// Функция widen — преобразует строку std::string (UTF-8) в std::wstring (UTF-16).
+// Нужна для передачи русского текста в функции Win32 и GDI+.
 std::wstring widen(const std::string& text) {
     if (text.empty()) {
         return L"";
@@ -53,6 +60,8 @@ std::wstring widen(const std::string& text) {
     return result;
 }
 
+// Функция narrow — преобразует строку std::wstring (UTF-16) обратно в std::string (UTF-8).
+// Используется при чтении текста из полей ввода Windows.
 std::string narrow(const std::wstring& text) {
     if (text.empty()) {
         return "";
@@ -68,6 +77,8 @@ std::string narrow(const std::wstring& text) {
     return result;
 }
 
+// Функция lowerWide — переводит широкую строку в нижний регистр средствами Windows.
+// Применяется для поиска без учёта регистра, в том числе для русских букв.
 std::wstring lowerWide(std::wstring text) {
     if (!text.empty()) {
         CharLowerBuffW(&text[0], static_cast<DWORD>(text.size()));
@@ -75,18 +86,25 @@ std::wstring lowerWide(std::wstring text) {
     return text;
 }
 
+// Функция intText — форматирует целое число с пробелами между разрядами
+// и сразу переводит результат в широкую строку для вывода на экран.
 std::wstring intText(int value) {
     return widen(formatInt(value));
 }
 
+// Функция moneyText — форматирует сумму в рублях и переводит её
+// в широкую строку для вывода на экран.
 std::wstring moneyText(double value) {
     return widen(formatMoney(value));
 }
 
+// Функция color — превращает цвет Windows (COLORREF) в цвет GDI+ с заданной прозрачностью.
+// Нужна, чтобы задавать цвета в коде в привычном виде RGB(r, g, b).
 Color color(COLORREF rgb, BYTE alpha) {
     return Color(alpha, GetRValue(rgb), GetGValue(rgb), GetBValue(rgb));
 }
 
+// Функция fillRound — заливает прямоугольник со скруглёнными углами заданным цветом.
 void fillRound(Graphics& g, const RectF& rect, float radius, const Color& c) {
     GraphicsPath path;
     addRoundRect(path, rect, radius);
@@ -94,6 +112,8 @@ void fillRound(Graphics& g, const RectF& rect, float radius, const Color& c) {
     g.FillPath(&brush, &path);
 }
 
+// Функция strokeRound — рисует рамку прямоугольника со скруглёнными углами
+// заданным цветом и толщиной линии.
 void strokeRound(Graphics& g, const RectF& rect, float radius, const Color& c, float width) {
     GraphicsPath path;
     addRoundRect(path, rect, radius);
@@ -101,12 +121,17 @@ void strokeRound(Graphics& g, const RectF& rect, float radius, const Color& c, f
     g.DrawPath(&pen, &path);
 }
 
+// Функция drawCardShadow — рисует лёгкую тень под карточкой двумя полупрозрачными
+// прямоугольниками со скруглёнными углами. Придаёт карточкам объём.
 void drawCardShadow(Graphics& g, const RectF& rect, float radius) {
     fillRound(g, RectF(rect.X, rect.Y + 4.0f, rect.Width, rect.Height), radius, color(RGB(15, 23, 42), 10));
     fillRound(g, RectF(rect.X + 2.0f, rect.Y + 2.0f, rect.Width - 4.0f, rect.Height), radius,
               color(RGB(15, 23, 42), 8));
 }
 
+// Функция drawText — выводит одну строку текста в заданной области шрифтом Segoe UI.
+// Можно задать размер, цвет, начертание, выравнивание и обрезку длинного текста
+// многоточием (параметр trim).
 void drawText(Graphics& g, const std::wstring& text, const RectF& rect, float size, const Color& c,
               INT style, StringAlignment align, StringAlignment lineAlign, bool trim) {
     if (text.empty()) {
@@ -125,6 +150,10 @@ void drawText(Graphics& g, const std::wstring& text, const RectF& rect, float si
     g.DrawString(text.c_str(), static_cast<INT>(text.size()), &font, rect, &format, &brush);
 }
 
+// Функция drawWrapped — выводит текст с переносом по словам в заданную область.
+// Для каждой строки двоичным поиском подбирается наибольшая часть текста,
+// которая помещается по ширине, затем перенос делается по ближайшему пробелу.
+// Используется для описаний и пояснений в интерфейсе.
 void drawWrapped(Graphics& g, const std::wstring& text, const RectF& rect, float size, const Color& c,
                  float lineHeight, INT style, StringAlignment align) {
     if (text.empty()) {
@@ -141,7 +170,7 @@ void drawWrapped(Graphics& g, const std::wstring& text, const RectF& rect, float
     std::wstring rest = text;
     float y = rect.Y;
     while (!rest.empty() && y < rect.Y + rect.Height) {
-        // Find the longest prefix that fits into the available width.
+        // Двоичным поиском ищем самую длинную часть строки, которая помещается по ширине.
         std::size_t cut = rest.size();
         RectF measured;
         g.MeasureString(rest.c_str(), static_cast<INT>(rest.size()), &font, PointF(0.0f, 0.0f), &format, &measured);
@@ -186,6 +215,9 @@ void drawWrapped(Graphics& g, const std::wstring& text, const RectF& rect, float
     }
 }
 
+// Функция drawIcon — рисует один из значков интерфейса (контурные иконки)
+// линиями и фигурами GDI+. Значок задаётся номером из перечисления IconId,
+// координаты пересчитываются из сетки 24×24 в размер области.
 void drawIcon(Graphics& g, int icon, const RectF& r, const Color& c, float stroke) {
     if (icon == ICON_NONE || r.Width <= 0.0f) {
         return;
@@ -350,6 +382,10 @@ void drawIcon(Graphics& g, int icon, const RectF& r, const Color& c, float strok
     }
 }
 
+// Функция drawButton — рисует кнопку интерфейса: фон, рамку, значок и текст.
+// Внешний вид зависит от стиля кнопки (основная, вторичная, цветные, опасная),
+// от состояния (обычная, под курсором, нажатая, недоступная).
+// Содержимое кнопки (значок и текст) центрируется по ширине.
 void drawButton(Graphics& g, const UiButton& button, bool hovered, bool pressed) {
     if (!button.visible || button.rect.Width <= 0.0f || button.rect.Height <= 0.0f) {
         return;
@@ -456,6 +492,8 @@ void drawButton(Graphics& g, const UiButton& button, bool hovered, bool pressed)
     }
 }
 
+// Функция contains — проверяет, находится ли точка (x, y) внутри прямоугольника.
+// Используется для определения, попал ли курсор на кнопку или строку таблицы.
 bool contains(const RectF& rect, float x, float y) {
     return x >= rect.X && y >= rect.Y && x <= rect.X + rect.Width && y <= rect.Y + rect.Height;
 }

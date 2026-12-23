@@ -8,23 +8,31 @@
 #include "Item.h"
 #include "Warehouse.h"
 
-// Startup splash screen with the program purpose and author information.
-// Returns true when the user pressed F1 to open the help window.
+// Функция showSplashScreen показывает заставку при запуске программы:
+// название, назначение и сведения об авторе.
+// Возвращает true, если пользователь нажал F1 и попросил открыть справку.
 bool showSplashScreen(HINSTANCE instance);
 
-// Add or edit a warehouse position. Returns true when the user confirms.
+// Функция showItemDialog открывает окно добавления или редактирования позиции.
+// В режиме editMode=true поля заполняются из карточки initial.
+// Возвращает true, если пользователь подтвердил ввод; результат записывается в result.
 bool showItemDialog(HINSTANCE instance, HWND owner, Warehouse& warehouse, bool editMode,
                     const Item& initial, Item& result);
 
-// Receive or issue a quantity. Returns true when the user confirms.
+// Функция showQuantityDialog открывает окно прихода или расхода товара (isIssue=true — расход).
+// Пользователь вводит количество и комментарий, они возвращаются через quantity и note.
+// Возвращает true при подтверждении.
 bool showQuantityDialog(HINSTANCE instance, HWND owner, const Item& item, bool isIssue,
                         int& quantity, std::string& note);
 
-// Inventory count: enter the actual quantity and a comment.
+// Функция showInventoryDialog открывает окно инвентаризации:
+// пользователь вводит фактический остаток и комментарий.
+// Введённые значения возвращаются через actualQuantity и note, функция возвращает true при подтверждении.
 bool showInventoryDialog(HINSTANCE instance, HWND owner, const Item& item, int& actualQuantity,
                          std::string& note);
 
-// Context help window. Page: 0 overview, 1 nomenclature, 2 journal, 3 reports.
+// Функция showHelpDialog открывает окно справки с одной из страниц:
+// 0 — обзор, 1 — номенклатура, 2 — журнал операций, 3 — отчёты.
 void showHelpDialog(HINSTANCE instance, HWND owner, int page);
 
 #endif

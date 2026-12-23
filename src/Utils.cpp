@@ -7,6 +7,9 @@
 #include <iomanip>
 #include <sstream>
 
+// Функция trim — убирает пробелы, табуляцию и переводы строк в начале и в конце строки.
+// Возвращает новую строку; исходная строка не изменяется.
+// Используется везде, где пользователь вводит текст или данные читаются из файла.
 std::string trim(const std::string& value) {
     std::size_t begin = 0;
     std::size_t end = value.size();
@@ -21,6 +24,8 @@ std::string trim(const std::string& value) {
     return value.substr(begin, end - begin);
 }
 
+// Функция toUpperAscii — переводит латинские буквы строки в верхний регистр.
+// Русские буквы не трогает: для артикулов, заголовков CSV и команд это безопасно.
 std::string toUpperAscii(std::string value) {
     for (std::size_t i = 0; i < value.size(); ++i) {
         unsigned char ch = static_cast<unsigned char>(value[i]);
@@ -31,6 +36,8 @@ std::string toUpperAscii(std::string value) {
     return value;
 }
 
+// Функция toLowerAscii — переводит латинские буквы строки в нижний регистр.
+// Нужна для сравнения заголовков столбцов CSV без учёта регистра.
 std::string toLowerAscii(std::string value) {
     for (std::size_t i = 0; i < value.size(); ++i) {
         unsigned char ch = static_cast<unsigned char>(value[i]);
@@ -41,6 +48,9 @@ std::string toLowerAscii(std::string value) {
     return value;
 }
 
+// Функция formatInt — превращает целое число в строку с пробелами между разрядами.
+// Например, 1234567 превращается в «1 234 567». Работает и с отрицательными числами.
+// Своя реализация нужна, чтобы не зависеть от локали и работать без лишних библиотек.
 std::string formatInt(int value) {
     bool negative = value < 0;
     long long number = negative ? -static_cast<long long>(value) : value;
@@ -55,6 +65,9 @@ std::string formatInt(int value) {
     return negative ? "-" + digits : digits;
 }
 
+// Функция formatNumber — форматирует дробное число с заданным количеством знаков после запятой:
+// пробелы между разрядами целой части и запятая как десятичный разделитель (11 490,00).
+// Используется для показа цен, сумм и количеств в интерфейсе и отчётах.
 std::string formatNumber(double value, int precision) {
     std::ostringstream out;
     out.setf(std::ios::fixed);
@@ -77,11 +90,15 @@ std::string formatNumber(double value, int precision) {
     return negative ? "-" + result : result;
 }
 
+// Функция formatMoney — форматирует сумму в рублях: число с двумя знаками
+// после запятой и знаком рубля (₽) в конце.
 std::string formatMoney(double value) {
     return formatNumber(value, 2) + " \xE2\x82\xBD";
 }
 
-// Plain decimal number without group separators (dot decimal point).
+// Функция formatPlainNumber — записывает дробное число без пробелов-разделителей
+// и с точкой в качестве разделителя (например, 128.50).
+// Такой формат используется в CSV-файлах данных, чтобы число легко читалось обратно.
 std::string formatPlainNumber(double value, int precision) {
     std::ostringstream out;
     out.setf(std::ios::fixed);
@@ -91,6 +108,8 @@ std::string formatPlainNumber(double value, int precision) {
 
 namespace {
 
+// Функция formatTime — переводит время в строку формата «ДД.ММ.ГГГГ ЧЧ:ММ».
+// Если преобразование не удалось, возвращает безопасное значение по умолчанию.
 std::string formatTime(std::time_t moment) {
     std::tm* local = std::localtime(&moment);
     if (local == nullptr) {
@@ -103,10 +122,14 @@ std::string formatTime(std::time_t moment) {
 
 }  // namespace
 
+// Функция currentDateTime — возвращает текущие дату и время в виде строки
+// «ДД.ММ.ГГГГ ЧЧ:ММ» для записей журнала операций.
 std::string currentDateTime() {
     return formatTime(std::time(nullptr));
 }
 
+// Функция dateTimeDaysAgo — возвращает дату и время, которые были несколько дней назад,
+// с указанным часом и минутой. Нужна для расстановки дат в демонстрационных данных.
 std::string dateTimeDaysAgo(int daysAgo, int hour, int minute) {
     std::time_t moment = std::time(nullptr) - static_cast<std::time_t>(daysAgo) * 86400;
     std::tm* local = std::localtime(&moment);
@@ -120,6 +143,10 @@ std::string dateTimeDaysAgo(int daysAgo, int hour, int minute) {
     return formatTime(adjusted);
 }
 
+// Функция parseNonNegativeInt — строго разбирает неотрицательное целое число из строки.
+// Допускаются только цифры (пробелы по краям отбрасываются), длина до 9 знаков,
+// значение до 1 000 000 000. Буквы, знаки и пустая строка считаются ошибкой.
+// При успехе записывает число в result и возвращает true.
 bool parseNonNegativeInt(const std::string& text, int& result) {
     std::string cleaned = trim(text);
     if (cleaned.empty() || cleaned.size() > 9) {
@@ -139,6 +166,8 @@ bool parseNonNegativeInt(const std::string& text, int& result) {
     return true;
 }
 
+// Функция parseSignedInt — разбирает целое число со знаком (может начинаться с «-» или «+»).
+// Используется при чтении журнала операций из CSV, где изменение остатка бывает отрицательным.
 bool parseSignedInt(const std::string& text, int& result) {
     std::string cleaned = trim(text);
     if (cleaned.empty()) {
@@ -167,6 +196,9 @@ bool parseSignedInt(const std::string& text, int& result) {
     return true;
 }
 
+// Функция parseNonNegativeDouble — разбирает неотрицательное дробное число из строки.
+// Принимает запятую и точку как разделитель, а также пробелы между разрядами («11 490,00»).
+// Отклоняет пустую строку, буквы, несколько разделителей и слишком большие значения.
 bool parseNonNegativeDouble(const std::string& text, double& result) {
     std::string cleaned = trim(text);
     if (cleaned.empty()) {
@@ -206,6 +238,9 @@ bool parseNonNegativeDouble(const std::string& text, double& result) {
     return true;
 }
 
+// Функция csvEscape — экранирует поле для CSV-файла с разделителем «;».
+// Если в поле есть точка с запятой, кавычки или перевод строки, поле берётся в кавычки,
+// а внутренние кавычки удваиваются. Иначе возвращает строку без изменений.
 std::string csvEscape(const std::string& field) {
     bool needQuotes = false;
     for (std::size_t i = 0; i < field.size(); ++i) {
@@ -230,6 +265,10 @@ std::string csvEscape(const std::string& field) {
     return result;
 }
 
+// Функция parseCsvLine — разбирает одну строку CSV-файла на поля.
+// Учитывает поля в кавычках (внутри них «;» не разделяет поля, а "" означает кавычку),
+// записывает поля в массив fields и их количество в fieldCount.
+// Возвращает false, если кавычки не закрыты или полей больше maxFields.
 bool parseCsvLine(const std::string& line, std::string* fields, int maxFields, int& fieldCount) {
     fieldCount = 0;
     std::string current;

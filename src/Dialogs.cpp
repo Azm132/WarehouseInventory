@@ -33,6 +33,8 @@ const int kHelpH = 580;
 const int kSplashW = 600;
 const int kSplashH = 400;
 
+// Перечисление DialogKind задаёт, какое окно открывает диалог:
+// карточку товара, приход, расход, инвентаризацию или справку.
 enum DialogKind {
     DK_ITEM = 0,
     DK_RECEIVE,
@@ -41,6 +43,9 @@ enum DialogKind {
     DK_HELP
 };
 
+// Структура FormDialog хранит всё состояние одного диалогового окна:
+// дескрипторы окон и полей ввода, кнопки, введённые значения, текст ошибки,
+// строку предпросмотра результата и служебные данные для рисования.
 struct FormDialog {
     HWND hwnd;
     HWND owner;
@@ -73,6 +78,8 @@ struct FormDialog {
     HBRUSH disabledBrush;
 };
 
+// Структура SplashState хранит состояние заставки:
+// была ли нажата клавиша F1 и время запуска заставки (для полосы загрузки).
 struct SplashState {
     bool f1Pressed;
     ULONGLONG startTime;
@@ -81,6 +88,8 @@ struct SplashState {
 LRESULT CALLBACK dialogWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
 LRESULT CALLBACK splashWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
 
+// Функция registerDialogClass регистрирует класс окна для всех диалогов программы.
+// Окно рисуется полностью через GDI+, поэтому системная кисть фона не задаётся.
 void registerDialogClass(HINSTANCE instance) {
     WNDCLASSEXW wc;
     std::memset(&wc, 0, sizeof(wc));
@@ -96,6 +105,8 @@ void registerDialogClass(HINSTANCE instance) {
     RegisterClassExW(&wc);
 }
 
+// Функция getEditText читает текст из стандартного поля ввода Windows.
+// Возвращает широкую строку; для пустого поля возвращает пустую строку.
 std::wstring getEditText(HWND edit) {
     if (edit == nullptr) {
         return L"";
@@ -110,12 +121,17 @@ std::wstring getEditText(HWND edit) {
     return text;
 }
 
+// Функция setDialogError запоминает текст ошибки для диалога, подаёт звуковой сигнал
+// и перерисовывает окно, чтобы ошибка сразу появилась на экране.
 void setDialogError(FormDialog& dlg, const std::wstring& message) {
     dlg.errorText = message;
     MessageBeep(MB_ICONWARNING);
     InvalidateRect(dlg.hwnd, nullptr, FALSE);
 }
 
+// Функция addEdit создаёт стандартное поле ввода внутри диалога и запоминает его.
+// Настраивает шрифт, отступы, ограничение длины и (если нужно) режим «только чтение».
+// Возвращает дескриптор созданного поля.
 HWND addEdit(FormDialog& dlg, int valueLimit, const std::wstring& value, bool readOnly,
              const RectF& box) {
     DWORD style = WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL;
@@ -137,6 +153,8 @@ HWND addEdit(FormDialog& dlg, int valueLimit, const std::wstring& value, bool re
     return edit;
 }
 
+// Функция addDialogButton добавляет кнопку в список кнопок диалога:
+// задаёт номер, положение, подпись, стиль и значок.
 void addDialogButton(FormDialog& dlg, int id, const std::wstring& text, ButtonStyle style, int icon,
                      float x, float y, float width, float height) {
     UiButton& button = dlg.buttons[dlg.buttonCount++];
@@ -149,6 +167,8 @@ void addDialogButton(FormDialog& dlg, int id, const std::wstring& text, ButtonSt
     button.visible = true;
 }
 
+// Функция paintInputBox рисует рамку и фон поля ввода.
+// Если поле в фокусе, рамка становится синей; поле «только чтение» — серым.
 void paintInputBox(Graphics& g, const FormDialog& dlg, int editIndex, const RectF& rect, bool readOnly) {
     bool focused = editIndex >= 0 && editIndex < dlg.editCount && GetFocus() == dlg.edits[editIndex];
     fillRound(g, rect, 9.0f, color(readOnly ? Theme::InputDisabled : Theme::White));
@@ -158,15 +178,18 @@ void paintInputBox(Graphics& g, const FormDialog& dlg, int editIndex, const Rect
                 border, focused ? 1.6f : 1.0f);
 }
 
+// Функция paintFieldLabel рисует подпись к полю ввода в форме диалога.
 void paintFieldLabel(Graphics& g, const wchar_t* text, float x, float y, float width) {
     drawText(g, text, RectF(x, y, width, 18.0f), 12.5f, color(Theme::TextSoft));
 }
 
+// Функция paintDivider рисует тонкую горизонтальную линию-разделитель.
 void paintDivider(Graphics& g, float y, float width) {
     Pen pen(color(Theme::Border), 1.0f);
     g.DrawLine(&pen, 28.0f, y + 0.5f, width - 28.0f, y + 0.5f);
 }
 
+// Функция paintFooter рисует нижнюю панель диалога: фон, линию и все кнопки.
 void paintFooter(Graphics& g, FormDialog& dlg) {
     float top = static_cast<float>(dlg.clientHeight) - 68.0f;
     SolidBrush bg(color(Theme::TableHeader));
@@ -179,6 +202,9 @@ void paintFooter(Graphics& g, FormDialog& dlg) {
     }
 }
 
+// Функция paintItemDialog рисует окно добавления или редактирования товара:
+// заголовок, подписи и рамки семи полей ввода, информационную плашку
+// и текст ошибки, если он есть.
 void paintItemDialog(Graphics& g, FormDialog& dlg) {
     drawText(g, dlg.editMode ? L"Редактирование позиции" : L"Новая позиция", RectF(28.0f, 18.0f, 484.0f, 32.0f),
              22.0f, color(Theme::Text), FontStyleBold);
@@ -228,6 +254,8 @@ void paintItemDialog(Graphics& g, FormDialog& dlg) {
     paintFooter(g, dlg);
 }
 
+// Функция quantityLabel возвращает подпись поля количества:
+// для инвентаризации — «Фактический остаток», для прихода и расхода — «Количество».
 std::wstring quantityLabel(const FormDialog& dlg) {
     if (dlg.kind == DK_INVENTORY) {
         return L"Фактический остаток, " + dlg.unitText + L" *";
@@ -235,6 +263,9 @@ std::wstring quantityLabel(const FormDialog& dlg) {
     return L"Количество, " + dlg.unitText + L" *";
 }
 
+// Функция paintQuantityDialog рисует окно прихода, расхода или инвентаризации:
+// заголовок, карточку с текущим остатком и предпросмотром результата,
+// поля количества и комментария, подсказки и текст ошибки.
 void paintQuantityDialog(Graphics& g, FormDialog& dlg) {
     const wchar_t* heading = L"Оформление прихода";
     if (dlg.kind == DK_ISSUE) {
@@ -300,6 +331,7 @@ void paintQuantityDialog(Graphics& g, FormDialog& dlg) {
     paintFooter(g, dlg);
 }
 
+// Функция helpPageTitle возвращает название раздела справки по номеру страницы.
 const wchar_t* helpPageTitle(int page) {
     if (page == 1) return L"Раздел «Номенклатура»";
     if (page == 2) return L"Раздел «Журнал операций»";
@@ -307,6 +339,8 @@ const wchar_t* helpPageTitle(int page) {
     return L"Раздел «Обзор»";
 }
 
+// Функция paintHelpDialog рисует окно справки: заголовок, вводный абзац,
+// список возможностей раздела и таблицу горячих клавиш.
 void paintHelpDialog(Graphics& g, FormDialog& dlg) {
     drawText(g, L"Справка", RectF(28.0f, 18.0f, 500.0f, 32.0f), 22.0f, color(Theme::Text), FontStyleBold);
     drawText(g, helpPageTitle(dlg.helpPage), RectF(28.0f, 52.0f, 604.0f, 20.0f), 13.0f, color(Theme::Muted));
@@ -377,6 +411,8 @@ void paintHelpDialog(Graphics& g, FormDialog& dlg) {
              color(Theme::Muted));
 }
 
+// Функция paintDialog заливает фон диалога и вызывает рисование нужного вида окна:
+// карточки товара, справки или окна количества.
 void paintDialog(Graphics& g, FormDialog& dlg) {
     g.Clear(color(Theme::White));
     if (dlg.kind == DK_ITEM) {
@@ -388,6 +424,10 @@ void paintDialog(Graphics& g, FormDialog& dlg) {
     }
 }
 
+// Функция updateComputedText пересчитывает предпросмотр результата при вводе числа.
+// Для прихода показывает будущий остаток, для расхода — остаток после списания
+// или сообщение «Недостаточно», для инвентаризации — недостачу или излишек.
+// Если введено не число, в предпросмотре остаётся прочерк.
 void updateComputedText(FormDialog& dlg) {
     if (dlg.kind == DK_ITEM || dlg.kind == DK_HELP || dlg.editCount == 0) {
         return;
@@ -438,6 +478,9 @@ void updateComputedText(FormDialog& dlg) {
     }
 }
 
+// Функция createDialogChildren создаёт поля ввода и кнопки для текущего вида диалога,
+// заполняет их начальными значениями, ставит фокус на первое поле
+// и сразу вычисляет предпросмотр результата.
 void createDialogChildren(FormDialog& dlg) {
     dlg.editCount = 0;
     dlg.buttonCount = 0;
@@ -493,6 +536,10 @@ void createDialogChildren(FormDialog& dlg) {
     }
 }
 
+// Функция commitDialog проверяет введённые данные и закрывает диалог при успехе.
+// Для карточки товара разбирает все поля, проверяет уникальность артикула и корректность.
+// Для прихода, расхода и инвентаризации проверяет количество по остатку и пределу.
+// Если есть ошибка — показывает её в диалоге и оставляет окно открытым.
 void commitDialog(FormDialog& dlg) {
     if (dlg.kind == DK_HELP) {
         dlg.ok = true;
@@ -579,6 +626,8 @@ void commitDialog(FormDialog& dlg) {
     DestroyWindow(dlg.hwnd);
 }
 
+// Функция showFormHelp показывает всплывающее окно справки по клавише F1:
+// подсказку по текущему виду диалога и горячим клавишам.
 void showFormHelp(const FormDialog& dlg) {
     const wchar_t* text = L"";
     if (dlg.kind == DK_ITEM) {
@@ -604,6 +653,9 @@ void showFormHelp(const FormDialog& dlg) {
     MessageBoxW(dlg.hwnd, text, L"Справка", MB_OK | MB_ICONINFORMATION);
 }
 
+// Функция handleDialogKey обрабатывает нажатия клавиш в диалоге:
+// Enter подтверждает ввод, Esc закрывает окно, F1 открывает подсказку.
+// Возвращает true, если клавиша обработана и её не нужно передавать дальше.
 bool handleDialogKey(FormDialog& dlg, WPARAM key) {
     if (dlg.kind == DK_HELP) {
         if (key == VK_RETURN || key == VK_ESCAPE || key == VK_SPACE) {
@@ -626,6 +678,8 @@ bool handleDialogKey(FormDialog& dlg, WPARAM key) {
     return false;
 }
 
+// Функция hitTestButton находит видимую доступную кнопку диалога под точкой (x, y).
+// Возвращает номер кнопки или -1, если под курсором кнопки нет.
 int hitTestButton(FormDialog& dlg, int x, int y) {
     for (int i = 0; i < dlg.buttonCount; ++i) {
         const UiButton& button = dlg.buttons[i];
@@ -636,6 +690,8 @@ int hitTestButton(FormDialog& dlg, int x, int y) {
     return -1;
 }
 
+// Функция onDialogButton обрабатывает нажатие кнопки диалога:
+// «Отмена» закрывает окно, «ОК» подтверждает ввод.
 void onDialogButton(FormDialog& dlg, int id) {
     if (id == kBtnCancel) {
         DestroyWindow(dlg.hwnd);
@@ -644,6 +700,12 @@ void onDialogButton(FormDialog& dlg, int id) {
     }
 }
 
+// Оконная процедура диалога. Обрабатывает:
+// WM_PAINT — рисование окна через двойную буферизацию (без мерцания),
+// WM_MOUSEMOVE / WM_MOUSELEAVE — подсветку кнопки под курсором,
+// WM_LBUTTONDOWN / WM_LBUTTONUP — нажатие кнопок,
+// WM_COMMAND — изменение текста в полях ввода и пересчёт предпросмотра,
+// WM_CLOSE — закрытие окна.
 LRESULT CALLBACK dialogWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
     FormDialog* dlg = reinterpret_cast<FormDialog*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
     if (message == WM_NCCREATE) {
@@ -774,6 +836,10 @@ LRESULT CALLBACK dialogWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM
     return DefWindowProcW(hwnd, message, wParam, lParam);
 }
 
+// Функция runFormDialog открывает модальный диалог и ждёт его закрытия.
+// Создаёт шрифт и кисти, вычисляет положение окна по центру родителя,
+// отключает родительское окно на время диалога и запускает свой цикл сообщений.
+// Возвращает 1, если пользователь подтвердил ввод, и 0, если отменил или закрыл окно.
 int runFormDialog(FormDialog& dlg, int clientWidth, int clientHeight) {
     dlg.clientWidth = clientWidth;
     dlg.clientHeight = clientHeight;
@@ -859,6 +925,9 @@ int runFormDialog(FormDialog& dlg, int clientWidth, int clientHeight) {
     return dlg.ok ? 1 : 0;
 }
 
+// Функция paintSplash рисует заставку при запуске: фон с плавным переходом цветов,
+// значок, название и подзаголовок, сведения об авторе, полосу загрузки
+// и подсказку о клавишах.
 void paintSplash(Graphics& g, HWND hwnd, const SplashState& state) {
     RECT rc;
     GetClientRect(hwnd, &rc);
@@ -913,6 +982,9 @@ void paintSplash(Graphics& g, HWND hwnd, const SplashState& state) {
                 20.0f, Color(60, 255, 255, 255), 1.2f);
 }
 
+// Оконная процедура заставки. По таймеру перерисовывает полосу загрузки
+// и закрывает заставку через 4,2 секунды; закрывается также по любой клавише
+// или щелчку мыши. Нажатие F1 запоминается для открытия справки.
 LRESULT CALLBACK splashWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
     SplashState* state = reinterpret_cast<SplashState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
     if (message == WM_NCCREATE) {
@@ -984,6 +1056,7 @@ LRESULT CALLBACK splashWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM
     return DefWindowProcW(hwnd, message, wParam, lParam);
 }
 
+// Функция registerSplashClass регистрирует класс окна заставки.
 void registerSplashClass(HINSTANCE instance) {
     WNDCLASSEXW wc;
     std::memset(&wc, 0, sizeof(wc));
@@ -999,6 +1072,9 @@ void registerSplashClass(HINSTANCE instance) {
     RegisterClassExW(&wc);
 }
 
+// Функция showQuantityDialogInternal — общая реализация окон прихода, расхода
+// и инвентаризации: заполняет структуру диалога данными товара, открывает окно
+// и при подтверждении возвращает введённые количество и комментарий.
 bool showQuantityDialogInternal(HINSTANCE instance, HWND owner, const Item& item, DialogKind kind,
                                 int& quantity, std::string& note) {
     FormDialog dlg{};
@@ -1023,6 +1099,8 @@ bool showQuantityDialogInternal(HINSTANCE instance, HWND owner, const Item& item
 
 }  // namespace
 
+// Функция showSplashScreen показывает заставку по центру экрана со скруглёнными углами
+// и ждёт её закрытия. Возвращает true, если пользователь нажал F1.
 bool showSplashScreen(HINSTANCE instance) {
     registerSplashClass(instance);
     SplashState state;
@@ -1051,6 +1129,8 @@ bool showSplashScreen(HINSTANCE instance) {
     return state.f1Pressed;
 }
 
+// Функция showItemDialog открывает окно добавления или редактирования товара.
+// При подтверждении записывает собранную карточку в result и возвращает true.
 bool showItemDialog(HINSTANCE instance, HWND owner, Warehouse& warehouse, bool editMode,
                     const Item& initial, Item& result) {
     FormDialog dlg{};
@@ -1071,16 +1151,21 @@ bool showItemDialog(HINSTANCE instance, HWND owner, Warehouse& warehouse, bool e
     return false;
 }
 
+// Функция showQuantityDialog открывает окно прихода или расхода товара
+// в зависимости от isIssue и возвращает введённые количество и комментарий.
 bool showQuantityDialog(HINSTANCE instance, HWND owner, const Item& item, bool isIssue, int& quantity,
                         std::string& note) {
     return showQuantityDialogInternal(instance, owner, item, isIssue ? DK_ISSUE : DK_RECEIVE, quantity, note);
 }
 
+// Функция showInventoryDialog открывает окно инвентаризации товара
+// и возвращает введённый фактический остаток и комментарий.
 bool showInventoryDialog(HINSTANCE instance, HWND owner, const Item& item, int& actualQuantity,
                          std::string& note) {
     return showQuantityDialogInternal(instance, owner, item, DK_INVENTORY, actualQuantity, note);
 }
 
+// Функция showHelpDialog открывает окно справки на указанной странице.
 void showHelpDialog(HINSTANCE instance, HWND owner, int page) {
     FormDialog dlg{};
     dlg.owner = owner;

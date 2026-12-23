@@ -10,12 +10,18 @@
 
 namespace {
 
+// Функция setError — записывает текст ошибки в строку, переданную по указателю.
+// Если указатель равен nullptr, ничего не делает: это позволяет вызывать методы
+// склада и с текстом ошибки, и без него.
 void setError(std::string* error, const std::string& text) {
     if (error != nullptr) {
         *error = text;
     }
 }
 
+// Функция stripBom — удаляет из начала строки метку UTF-8 BOM (байты EF BB BF).
+// Некоторые редакторы записывают BOM в начало CSV-файла, и без удаления
+// первый столбец читался бы с лишними символами.
 std::string stripBom(const std::string& line) {
     if (line.size() >= 3 && static_cast<unsigned char>(line[0]) == 0xEF &&
         static_cast<unsigned char>(line[1]) == 0xBB && static_cast<unsigned char>(line[2]) == 0xBF) {
@@ -24,6 +30,10 @@ std::string stripBom(const std::string& line) {
     return line;
 }
 
+// Функция writeFileAtomically — безопасно записывает данные в файл через временный файл.
+// Сначала содержимое пишется в файл с расширением .tmp. Если запись прошла успешно,
+// старый файл удаляется, а временный переименовывается в основной. При сбое
+// временный файл удаляется, а прежние данные остаются нетронутыми.
 bool writeFileAtomically(const std::string& path, const std::string& content, std::string* error) {
     std::string tempPath = path + ".tmp";
     std::ofstream out(tempPath.c_str(), std::ios::binary | std::ios::trunc);
@@ -49,6 +59,9 @@ bool writeFileAtomically(const std::string& path, const std::string& content, st
     return true;
 }
 
+// Функция defaultNote — возвращает комментарий пользователя без лишних пробелов.
+// Если пользователь комментарий не ввёл, подставляется запасной текст (fallback),
+// чтобы запись журнала не оставалась с пустым комментарием.
 std::string defaultNote(const std::string& note, const std::string& fallback) {
     std::string cleaned = trim(note);
     return cleaned.empty() ? fallback : cleaned;
@@ -56,6 +69,9 @@ std::string defaultNote(const std::string& note, const std::string& fallback) {
 
 }  // namespace
 
+// Конструктор по умолчанию — создаёт пустой склад.
+// Массивы ещё не выделены (указатели nullptr), счётчики равны нулю,
+// номер следующей операции — 1.
 Warehouse::Warehouse()
     : items_(nullptr),
       itemCount_(0),
@@ -65,6 +81,9 @@ Warehouse::Warehouse()
       operationCapacity_(0),
       nextOperationId_(1) {}
 
+// Конструктор копирования — создаёт копию склада.
+// Память под массивы выделяется заново, чтобы два объекта не ссылались на один буфер:
+// иначе при удалении одного объекта второй остался бы с «висячим» указателем.
 Warehouse::Warehouse(const Warehouse& other)
     : items_(nullptr),
       itemCount_(0),
@@ -76,6 +95,9 @@ Warehouse::Warehouse(const Warehouse& other)
     *this = other;
 }
 
+// Оператор присваивания — копирует номенклатуру, журнал и счётчик операций из другого склада.
+// Проверяет самоприсваивание (this == &other), освобождает старые массивы
+// и выделяет новые точно по размеру копии.
 Warehouse& Warehouse::operator=(const Warehouse& other) {
     if (this == &other) {
         return *this;
@@ -101,10 +123,14 @@ Warehouse& Warehouse::operator=(const Warehouse& other) {
     return *this;
 }
 
+// Деструктор — освобождает память динамических массивов через delete[].
+// Вызывается автоматически при уничтожении объекта склада.
 Warehouse::~Warehouse() {
     clear();
 }
 
+// Метод clear — полностью очищает склад: освобождает массивы, обнуляет счётчики
+// и сбрасывает номер следующей операции. Вызывается перед загрузкой данных.
 void Warehouse::clear() {
     delete[] items_;
     items_ = nullptr;
@@ -117,22 +143,30 @@ void Warehouse::clear() {
     nextOperationId_ = 1;
 }
 
+// Метод itemCount — возвращает текущее количество позиций номенклатуры.
 int Warehouse::itemCount() const {
     return itemCount_;
 }
 
+// Метод items — возвращает указатель на массив позиций номенклатуры для чтения.
+// Интерфейс и отчёты перебирают массив по индексам от 0 до itemCount() - 1.
 const Item* Warehouse::items() const {
     return items_;
 }
 
+// Метод operationCount — возвращает количество записей в журнале операций.
 int Warehouse::operationCount() const {
     return operationCount_;
 }
 
+// Метод operations — возвращает указатель на массив записей журнала для чтения.
 const Operation* Warehouse::operations() const {
     return operations_;
 }
 
+// Метод findItemIndex — ищет позицию по артикулу (без учёта регистра и пробелов).
+// Возвращает индекс элемента в массиве или -1, если товар не найден.
+// Поиск последовательный: позиций немного (до 5000), массив хранится компактно.
 int Warehouse::findItemIndex(const std::string& code) const {
     std::string normalized = normalizeItemCode(code);
     for (int i = 0; i < itemCount_; ++i) {
@@ -143,11 +177,16 @@ int Warehouse::findItemIndex(const std::string& code) const {
     return -1;
 }
 
+// Метод findItem — возвращает указатель на карточку товара по артикулу
+// или nullptr, если такой позиции нет.
 const Item* Warehouse::findItem(const std::string& code) const {
     int index = findItemIndex(code);
     return index >= 0 ? &items_[index] : nullptr;
 }
 
+// Метод ensureItemCapacity — проверяет, что массив позиций вместит needed элементов.
+// Если места не хватает, выделяется новый массив в два раза больше, данные копируются,
+// старый массив освобождается через delete[]. Размер ограничен константой kMaxItems.
 void Warehouse::ensureItemCapacity(int needed) {
     if (needed <= itemCapacity_) {
         return;
@@ -168,6 +207,8 @@ void Warehouse::ensureItemCapacity(int needed) {
     itemCapacity_ = newCapacity;
 }
 
+// Метод ensureOperationCapacity — то же самое для массива журнала операций.
+// Начальная ёмкость — 32 записи, затем удваивается до kMaxOperations.
 void Warehouse::ensureOperationCapacity(int needed) {
     if (needed <= operationCapacity_) {
         return;
@@ -188,6 +229,9 @@ void Warehouse::ensureOperationCapacity(int needed) {
     operationCapacity_ = newCapacity;
 }
 
+// Метод appendOperationAt — добавляет запись в журнал с указанной датой и временем.
+// Используется там, где время известно (загрузка из файла, демонстрационные данные).
+// Если журнал заполнен до предела, самая старая запись удаляется сдвигом массива.
 void Warehouse::appendOperationAt(const std::string& dateTime, const std::string& type,
                                   const std::string& code, const std::string& name, int delta,
                                   int beforeQty, int afterQty, const std::string& note) {
@@ -211,12 +255,18 @@ void Warehouse::appendOperationAt(const std::string& dateTime, const std::string
     operations_[operationCount_++] = op;
 }
 
+// Метод appendOperation — добавляет запись в журнал с текущими датой и временем.
+// Просто вызывает appendOperationAt и подставляет текущий момент времени.
 void Warehouse::appendOperation(const std::string& type, const std::string& code,
                                 const std::string& name, int delta, int beforeQty, int afterQty,
                                 const std::string& note) {
     appendOperationAt(currentDateTime(), type, code, name, delta, beforeQty, afterQty, note);
 }
 
+// Метод addItem — добавляет новую позицию номенклатуры.
+// Порядок работы: проверка предела количества позиций, очистка полей от лишних пробелов,
+// проверка корректности через validateItem, проверка уникальности артикула.
+// Затем позиция добавляется в массив, а в журнал пишется операция «Добавление».
 bool Warehouse::addItem(const Item& item, std::string* error) {
     if (error != nullptr) error->clear();
     if (itemCount_ >= kMaxItems) {
@@ -244,6 +294,10 @@ bool Warehouse::addItem(const Item& item, std::string* error) {
     return true;
 }
 
+// Метод updateItem — изменяет карточку существующей позиции.
+// Артикул и остаток остаются прежними (остаток меняют только операции),
+// остальные поля очищаются от пробелов и проверяются. Если хотя бы одно поле
+// изменилось, в журнал добавляется запись «Редактирование».
 bool Warehouse::updateItem(const std::string& code, const Item& updated, std::string* error) {
     if (error != nullptr) error->clear();
     int index = findItemIndex(code);
@@ -273,6 +327,9 @@ bool Warehouse::updateItem(const std::string& code, const Item& updated, std::st
     return true;
 }
 
+// Метод removeItem — удаляет позицию из номенклатуры по артикулу.
+// Перед удалением в журнал пишется операция «Удаление» с текущим остатком,
+// затем элементы массива сдвигаются влево, чтобы в массиве не осталось пропуска.
 bool Warehouse::removeItem(const std::string& code, std::string* error) {
     if (error != nullptr) error->clear();
     int index = findItemIndex(code);
@@ -290,6 +347,10 @@ bool Warehouse::removeItem(const std::string& code, std::string* error) {
     return true;
 }
 
+// Метод receive — оформляет приход товара на склад (увеличение остатка).
+// Проверяет: количество положительное и не больше предела, товар есть в номенклатуре,
+// итоговый остаток не превысит допустимый максимум.
+// При успехе обновляет остаток и записывает в журнал операцию «Приход».
 bool Warehouse::receive(const std::string& code, int quantity, const std::string& note,
                         std::string* error) {
     if (error != nullptr) error->clear();
@@ -318,6 +379,10 @@ bool Warehouse::receive(const std::string& code, int quantity, const std::string
     return true;
 }
 
+// Метод issue — оформляет расход товара со склада (уменьшение остатка).
+// Проверяет, что количество положительное, товар существует и на складе
+// достаточно единиц для списания. Если не хватает — сообщает, сколько доступно.
+// При успехе уменьшает остаток и записывает в журнал операцию «Расход».
 bool Warehouse::issue(const std::string& code, int quantity, const std::string& note,
                       std::string* error) {
     if (error != nullptr) error->clear();
@@ -343,6 +408,10 @@ bool Warehouse::issue(const std::string& code, int quantity, const std::string& 
     return true;
 }
 
+// Метод inventory — проводит инвентаризацию: пересчёт фактического остатка.
+// Пользователь вводит реальное количество, программа вычисляет разницу
+// с учётным остатком, записывает новое количество и добавляет в журнал
+// запись «Инвентаризация» (недостача — со знаком минус, излишек — со знаком плюс).
 bool Warehouse::inventory(const std::string& code, int actualQuantity, const std::string& note,
                           std::string* error) {
     if (error != nullptr) error->clear();
@@ -363,6 +432,8 @@ bool Warehouse::inventory(const std::string& code, int actualQuantity, const std
     return true;
 }
 
+// Метод totalValue — считает общую стоимость запасов: сумму (остаток × цена) по всем позициям.
+// Используется на главной странице и в отчётах.
 double Warehouse::totalValue() const {
     double total = 0.0;
     for (int i = 0; i < itemCount_; ++i) {
@@ -371,6 +442,8 @@ double Warehouse::totalValue() const {
     return total;
 }
 
+// Метод totalQuantity — считает суммарный остаток по всем позициям в единицах.
+// Сумма ограничена значением 1 000 000 000, чтобы не переполнить тип int.
 int Warehouse::totalQuantity() const {
     long long total = 0;
     for (int i = 0; i < itemCount_; ++i) {
@@ -379,6 +452,8 @@ int Warehouse::totalQuantity() const {
     return total > 1000000000LL ? 1000000000 : static_cast<int>(total);
 }
 
+// Метод lowStockCount — считает количество позиций, требующих пополнения:
+// остаток ниже минимального или равен нулю.
 int Warehouse::lowStockCount() const {
     int count = 0;
     for (int i = 0; i < itemCount_; ++i) {
@@ -389,6 +464,10 @@ int Warehouse::lowStockCount() const {
     return count;
 }
 
+// Метод save — сохраняет номенклатуру и журнал операций в два CSV-файла.
+// В начало каждого файла записывается BOM, чтобы Excel правильно показал русский текст.
+// Поля экранируются через csvEscape, цена записывается без пробелов-разделителей.
+// Запись идёт через writeFileAtomically, чтобы не потерять данные при сбое.
 bool Warehouse::save(const std::string& itemsPath, const std::string& operationsPath,
                      std::string* error) const {
     if (error != nullptr) error->clear();
@@ -420,6 +499,10 @@ bool Warehouse::save(const std::string& itemsPath, const std::string& operations
     return true;
 }
 
+// Метод load — загружает номенклатуру и журнал операций из двух CSV-файлов.
+// Сначала читается файл номенклатуры, затем журнал (отсутствие файла журнала — не ошибка).
+// Повреждённые строки пропускаются, их количество возвращается как предупреждение в error.
+// После загрузки номер следующей операции берётся больше максимального номера из журнала.
 bool Warehouse::load(const std::string& itemsPath, const std::string& operationsPath,
                      std::string* error) {
     if (error != nullptr) error->clear();
@@ -536,6 +619,9 @@ bool Warehouse::load(const std::string& itemsPath, const std::string& operations
     return true;
 }
 
+// Метод seedDemoData — заполняет склад демонстрационными данными при первом запуске.
+// Создаёт 14 позиций номенклатуры и 11 операций (приходы, расходы, инвентаризации)
+// с датами за последние три недели, чтобы на экранах были осмысленные таблицы и диаграммы.
 void Warehouse::seedDemoData() {
     clear();
     Item demo[] = {
