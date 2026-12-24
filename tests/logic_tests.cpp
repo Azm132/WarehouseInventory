@@ -14,6 +14,9 @@ namespace {
 
 int failures = 0;
 
+// Функция check — проверяет одно условие в тесте.
+// Если условие ложно, увеличивает счётчик ошибок failures и печатает сообщение "FAIL: ...".
+// Если условие истинно, ничего не делает.
 void check(bool condition, const std::string& message) {
     if (!condition) {
         ++failures;
@@ -21,6 +24,9 @@ void check(bool condition, const std::string& message) {
     }
 }
 
+// Функция makeItem — быстро создаёт тестовый товар с нужными полями.
+// Заполняет артикул, название, остаток, минимум и цену; категория и единица всегда одинаковые.
+// Возвращает готовую структуру Item для проверок.
 Item makeItem(const std::string& code, const std::string& name, int qty, int minStock, double price) {
     Item item;
     item.code = code;
@@ -33,6 +39,10 @@ Item makeItem(const std::string& code, const std::string& name, int qty, int min
     return item;
 }
 
+// Функция testParsers — проверяет разбор чисел и форматирование.
+// Целый парсер должен принимать пробелы и отклонять минус, буквы и пустую строку.
+// Дробный парсер принимает запятую, точку и пробел-разделитель тысяч, но отклоняет минус и две запятые.
+// Также проверяются formatMoney() и normalizeItemCode().
 void testParsers() {
     int number = 0;
     double money = 0.0;
@@ -52,6 +62,10 @@ void testParsers() {
     check(normalizeItemCode(" el-1001 ") == "EL-1001", "code normalization");
 }
 
+// Функция testWarehouseOperations — проверяет основные операции склада без файлов и GUI.
+// Создаёт склад, добавляет товар, проверяет дубликат и неверные поля.
+// Затем проверяет приход, расход и отказ при нехватке, инвентаризацию с минусом и плюсом,
+// редактирование (остаток не меняется), копирование склада и удаление товара с записью в журнал.
 void testWarehouseOperations() {
     Warehouse warehouse;
     std::string error;
@@ -100,6 +114,11 @@ void testWarehouseOperations() {
     check(copy.operations()[copy.operationCount() - 1].delta == -9, "removal logs negative delta");
 }
 
+// Функция testPersistence — проверяет сохранение и загрузку склада через CSV.
+// Создаёт товары с разделителем ';' и кавычками в названиях, сохраняет склад,
+// загружает его в новый объект и сверяет поля, число операций и комментарий.
+// Затем пишет повреждённый файл: хорошая строка должна загрузиться, плохие — пропуститься,
+// а error — получить предупреждение. В конце удаляет временные файлы.
 void testPersistence() {
     const std::string itemsPath = "tests/tmp_items.csv";
     const std::string opsPath = "tests/tmp_operations.csv";
@@ -148,6 +167,10 @@ void testPersistence() {
     std::remove(opsPath.c_str());
 }
 
+// Функция testDemoAndReports — проверяет демо-данные и построение отчётов.
+// Загружает демо-склад и сверяет число товаров (14), операций (25) и дефицитных позиций (4),
+// а также остатки EL-1001, EL-1003 и SZ-5001. Потом строит три текстовых отчёта и CSV,
+// ищет в них ключевые строки и сохраняет отчёт об остатках в reports/.
 void testDemoAndReports() {
     Warehouse demo;
     demo.seedDemoData();
@@ -181,6 +204,10 @@ void testDemoAndReports() {
 
 }  // namespace
 
+// Функция main — главная функция консольных тестов логики.
+// По очереди запускает четыре набора проверок. Если failures == 0,
+// печатает "ALL TESTS PASSED" и возвращает 0. Иначе печатает число ошибок
+// и возвращает 1 — это сигнал сбоя для сборки.
 int main() {
     testParsers();
     testWarehouseOperations();
